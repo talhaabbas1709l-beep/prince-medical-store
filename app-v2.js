@@ -72,8 +72,35 @@
     $('rSales').textContent=money2(total);$('rCost').textContent=money2(cost);$('rProfit').textContent=money2(profit);
     $('reportRows').innerHTML=list.slice(0,200).map(s=>{const c=getCost(s);return `<tr><td>${esc2(s.invoice)}</td><td>${new Date(s.createdAt).toLocaleDateString()}</td><td>${money2(s.total)}</td><td>${c===null?'—':money2(c)}</td><td>${c===null?'—':money2(Number(s.total||0)-c)}</td></tr>`;}).join('');
   }
-  function renderStaff(){if($('staffRows'))$('staffRows').innerHTML=profiles.map(p=>`<tr><td>${esc2(p.name)}</td><td>${esc2(p.email)}</td><td>${esc2(p.role)}</td><td>${esc2(p.id)}</td></tr>`).join('');}
-  async function cloudBackupDaily(){
+function renderStaff(){
+  if(!$('staffRows'))return;
+  $('staffRows').innerHTML=profiles.map(p=>`
+    <tr>
+      <td>${esc2(p.name)}</td>
+      <td>${esc2(p.email)}</td>
+      <td>${esc2(p.role)}</td>
+      <td>${esc2(p.id)}</td>
+      <td><button class="tiny delete" data-remove="${esc2(p.id)}">Remove</button></td>
+    </tr>
+  `).join('');
+
+  $('staffRows').querySelectorAll('[data-remove]').forEach(b=>{
+    b.onclick=async()=>{
+      if(role()!=='owner')return showToast('Owner only');
+      const id=b.dataset.remove;
+      const p=profiles.find(x=>x.id===id);
+      if(!p)return;
+      if(!confirm('Remove access for '+p.name+'?'))return;
+      try{
+        await db.collection('users').doc(id).delete();
+        showToast('Staff access removed');
+      }catch(e){
+        console.error(e);
+        showToast('Could not remove staff');
+      }
+    };
+  });
+}  async function cloudBackupDaily(){
     if(!currentUser||role()!=='owner')return;
     const day=new Date().toISOString().slice(0,10);if(localStorage.getItem('pms_cloud_backup_day')===day)return;
     try{
