@@ -1,0 +1,427 @@
+const STORE_NAME = "Prince Medical Store";
+const STORE_AUTHOR = "Talha Abbas";
+const STORE_PHONE = "0326-1530170";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBcADbwF-8l-_t9mhyP3FbHvTEKBljQg7Q",
+  authDomain: "prince-ms-app.firebaseapp.com",
+  projectId: "prince-ms-app",
+  storageBucket: "prince-ms-app.firebasestorage.app",
+  messagingSenderId: "241798740354",
+  appId: "1:241798740354:web:60800f36d4e53d02fa779b"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+// Enable Firestore's encrypted-by-browser local persistence and queued offline writes.
+// If another tab already owns persistence, Firebase will continue with in-memory cache.
+db.enablePersistence({ synchronizeTabs: true }).catch(err => {
+  console.warn('Offline persistence unavailable:', err.code || err);
+});
+
+let medicines = [], sales = [], cart = [], lang = 'en', currentUser = null, stockFilter = 'all';
+let unsubMed = null, unsubSales = null;
+const $ = id => document.getElementById(id);
+
+function initCursorLighting() {
+  if ($('cursorSpotlight')) return;
+  const spot = document.createElement('div');
+  spot.id = 'cursorSpotlight';
+  spot.className = 'cursor-spotlight';
+  document.body.appendChild(spot);
+  const move = (x, y) => { spot.style.left = x + 'px'; spot.style.top = y + 'px'; };
+  window.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+  window.addEventListener('touchmove', e => { if (e.touches[0]) move(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+}
+
+document.addEventListener('click', e => {
+  const target = e.target.closest('button, .stat, .m-card, .pos-match, .panel');
+  if (!target) return;
+  target.classList.remove('click-animate');
+  void target.offsetWidth;
+  target.classList.add('click-animate');
+  const rect = target.getBoundingClientRect();
+  const circle = document.createElement('span');
+  const diameter = Math.max(rect.width, rect.height);
+  circle.style.width = circle.style.height = `${diameter}px`;
+  circle.style.left = `${e.clientX - rect.left - diameter / 2}px`;
+  circle.style.top = `${e.clientY - rect.top - diameter / 2}px`;
+  circle.classList.add('ripple-wave');
+  const old = target.querySelector('.ripple-wave');
+  if (old) old.remove();
+  target.appendChild(circle);
+});
+
+function toggleDarkMode() {
+  const isDark = document.body.classList.toggle('dark-mode');
+  localStorage.setItem('pms_dark', isDark ? '1' : '0');
+  if ($('darkBtn')) $('darkBtn').textContent = isDark ? '☀️ Light' : '🌙 Dark';
+}
+
+function exportToExcel() {
+  if (!medicines.length) { showToast('No data to export.'); return; }
+  const headers = ['Medicine Name', 'Formula / Salt', 'Shelf / Rack', 'Batch', 'Box Purchase', 'Box Sale', 'Tabs in Box', 'Single Tab Rate', 'Stock (Tabs)', 'Expiry Date', 'Barcode'];
+  const rows = medicines.map(m => {
+    const pack = Math.max(1, Number(m.packSize || 1));
+    const unitRate = (Number(m.sale || 0) / pack).toFixed(2);
+    return [`"${(m.name || '').replace(/"/g, '""')}"`, `"${(m.company || '').replace(/"/g, '""')}"`, `"${(m.shelf || '').replace(/"/g, '""')}"`, `"${(m.batch || '').replace(/"/g, '""')}"`, m.purchase || 0, m.sale || 0, pack, unitRate, m.qty || 0, `"${m.expiry || ''}"`, `"${m.barcode || ''}"`].join(',');
+  });
+  const csv = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `Prince_Medical_Store_Backup_${new Date().toLocaleDateString('en-CA')}.csv`;
+  link.click();
+  showToast('Excel backup downloaded!');
+}
+
+function setupBiometricButton() {
+  // Passwords are never stored in localStorage. Use the normal Firebase sign-in form.
+}
+
+const translations = {
+  en: {
+    loginSub: 'Sign in to manage your store', username: 'Email', password: 'Password', signIn: 'Sign in',
+    dashboard: 'Dashboard', medicines: 'Medicines', stock: 'Stock', offlineReady: 'Cloud Synced',
+    workspace: 'WORKSPACE', logout: 'Log out', welcome: 'Good day, Talha!', overviewSub: 'Here is your store overview.',
+    medicineCount: 'Medicine items', uniqueProducts: 'Unique products', unitsInStock: 'Tabs / Units in stock',
+    allBatches: 'Single tabs/caps count', stockValue: 'Stock purchase value', estimatedValue: 'Estimated from box price',
+    lowStock: 'Low stock items', needAttention: 'Click to view list', recentMedicines: 'Recently added medicines',
+    recentSub: 'Your latest inventory entries', addMedicine: '+ Add medicine', medicine: 'Medicine',
+    company: 'Formula / Salt', shelfLocation: 'Shelf / Rack', quantity: 'Stock (Tabs)', expiry: 'Expiry',
+    medicineInventory: 'Medicine inventory', inventorySub: 'Stock is counted in single tabs/caps; rate is per full box.',
+    searchPlaceholder: 'Search medicine, salt, shelf or barcode...', batch: 'Batch', purchase: 'Box Purchase',
+    sale: 'Box Sale', actions: 'Actions', stockOverview: 'Stock & Expiry List', stockSub: 'Click any box above to filter medicines.',
+    expiringSoon: 'Expiring in 90 days', expired: 'Expired', status: 'Status', medicineName: 'Medicine name *',
+    batchNumber: 'Batch number', purchasePrice: 'Full Box Purchase Price (Rs.) *', salePrice: 'Full Box Sale Price (Rs.) *',
+    minimumStock: 'Low stock threshold (Tabs)', expiryDate: 'Expiry date', barcode: 'Barcode',
+    batchNote: 'Tip: Enter full box price and total single tablets available; POS will automatically calculate per-tablet price.', cancel: 'Cancel',
+    saveMedicine: 'Save medicine', editMedicine: 'Edit medicine', noMedicines: 'Your medicine list is empty.',
+    inStock: 'In stock', low: 'Low stock', expiredStatus: 'Expired', expiring: 'Expiring soon',
+    deleteConfirm: 'Delete this medicine record?', saved: 'Medicine saved & synced.', deleted: 'Medicine deleted.',
+    loginError: 'Incorrect email or password.', welcomeBack: 'Welcome back, Talha!', noResults: 'No matching medicines found.',
+    fillRequired: 'Please complete all required fields.'
+  },
+  ur: {
+    loginSub: 'اپنا اسٹور منیج کرنے کے لیے لاگ ان کریں', username: 'ای میل', password: 'پاس ورڈ', signIn: 'لاگ ان کریں',
+    dashboard: 'ڈیش بورڈ', medicines: 'دوائیاں', stock: 'اسٹاک', offlineReady: 'کلاؤڈ سنک آن ہے',
+    workspace: 'ورک اسپیس', logout: 'لاگ آؤٹ', welcome: 'خوش آمدید، طلحہ عباس!', overviewSub: 'آپ کے میڈیکل اسٹور کا مختصر جائزہ',
+    medicineCount: 'کل دوائیاں', uniqueProducts: 'مختلف پراڈکٹس', unitsInStock: 'کل گولیاں / کیپسول',
+    allBatches: 'سنگل گولیوں کی تعداد', stockValue: 'اسٹاک کی مالیت', estimatedValue: 'ڈبی کے ریٹ کے مطابق',
+    lowStock: 'کم اسٹاک والی دوائیاں', needAttention: 'فہرست دیکھنے کے لیے کلک کریں', recentMedicines: 'حال ہی میں شامل کی گئی دوائیاں',
+    recentSub: 'آپ کی تازہ ترین انٹریز', addMedicine: '+ نئی دوا شامل کریں', medicine: 'دوا کا نام',
+    company: 'فارمولا / سالٹ', shelfLocation: 'شیلف / ریک', quantity: 'اسٹاک (گولیاں)', expiry: 'ایکسپائری',
+    medicineInventory: 'ادویات کی فہرست', inventorySub: 'اسٹاک سنگل گولیوں میں اور ریٹ پوری ڈبی کا درج کریں',
+    searchPlaceholder: 'دوا، سالٹ، شیلف یا بارکوڈ تلاش کریں...', batch: 'بیچ نمبر', purchase: 'ڈبی خرید',
+    sale: 'ڈبی فروخت', actions: 'عمل', stockOverview: 'اسٹاک اور ایکسپائری فہرست', stockSub: 'اوپر کسی بھی باکس پر کلک کر کے دوائیاں دیکھیں',
+    expiringSoon: '90 دن میں ایکسپائر', expired: 'ایکسپائر ہو چکی', status: 'اسٹیٹس', medicineName: 'دوا کا نام *',
+    batchNumber: 'بیچ نمبر', purchasePrice: 'پوری ڈبی کی قیمتِ خرید *', salePrice: 'پوری ڈبی کی قیمتِ فروخت *',
+    minimumStock: 'کم اسٹاک کی حد (گولیاں)', expiryDate: 'ایکسپائری تاریخ', barcode: 'بارکوڈ',
+    batchNote: 'نوٹ: پوری ڈبی کا ریٹ لکھیں، بل بناتے وقت فی گولی ریٹ خود لگ جائے گا۔', cancel: 'منسوخ کریں',
+    saveMedicine: 'دوا محفوظ کریں', editMedicine: 'ترمیم کریں', noMedicines: 'ابھی کوئی دوا شامل نہیں کی گئی۔',
+    inStock: 'اسٹاک موجود', low: 'اسٹاک کم ہے', expiredStatus: 'ایکسپائر', expiring: 'جلد ایکسپائر',
+    deleteConfirm: 'کیا آپ واقعی یہ ریکارڈ حذف کرنا چاہتے ہیں؟', saved: 'دوا محفوظ اور سنک ہو گئی۔', deleted: 'ریکارڈ حذف ہو گیا۔',
+    loginError: 'ای میل یا پاس ورڈ غلط ہے۔', welcomeBack: 'خوش آمدید!', noResults: 'کوئی متعلقہ دوا نہیں ملی۔',
+    fillRequired: 'براہِ کرم تمام ضروری خانے پُر کریں۔'
+  }
+};
+
+function t(k) { return translations[lang][k] || k; }
+
+async function syncInitialPDF() {
+  const flagRef = db.collection('settings').doc('pdf_import');
+  const flagDoc = await flagRef.get();
+  if (!flagDoc.exists && typeof PDF_MEDICINES !== 'undefined' && PDF_MEDICINES.length > 0) {
+    showToast('Uploading 1,795 medicines to cloud...');
+    const chunkSize = 400;
+    for (let i = 0; i < PDF_MEDICINES.length; i += chunkSize) {
+      const batch = db.batch();
+      const chunk = PDF_MEDICINES.slice(i, i + chunkSize);
+      chunk.forEach(m => {
+        const ref = db.collection('medicines').doc(String(m.id));
+        batch.set(ref, { ...m, packSize: 1 });
+      });
+      await batch.commit();
+    }
+    await flagRef.set({ imported: true, date: new Date().toISOString() });
+    showToast('All 1,795 medicines synced!');
+  }
+}
+
+function startRealtimeSync() {
+  syncInitialPDF().catch(err => console.warn('Medicine import skipped (check owner permissions):', err));
+  unsubMed = db.collection('medicines').onSnapshot(snap => {
+    medicines = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    render();
+  });
+  unsubSales = db.collection('sales').orderBy('createdAt', 'desc').limit(100).onSnapshot(snap => {
+    sales = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    if (!$('billingPage').classList.contains('hidden')) renderPOS();
+  });
+}
+
+function stopRealtimeSync() {
+  if (unsubMed) unsubMed();
+  if (unsubSales) unsubSales();
+}
+
+function getUnitSalePrice(m) { return Number(m.sale || 0) / Math.max(1, Number(m.packSize || 1)); }
+function getUnitPurchasePrice(m) { return Number(m.purchase || 0) / Math.max(1, Number(m.packSize || 1)); }
+
+function cartTotals() {
+  let subtotal = cart.reduce((s, x) => s + x.price * x.qty, 0);
+  let discount = Math.min(Math.max(0, Number($('discountAmount')?.value || 0)), subtotal);
+  return { subtotal, discount, total: subtotal - discount };
+}
+
+function renderPOS() {
+  const today = new Date().toLocaleDateString('en-CA');
+  const todaySales = sales.filter(s => new Date(s.createdAt).toLocaleDateString('en-CA') === today);
+  $('salesToday').textContent = money(todaySales.reduce((n, s) => n + s.total, 0));
+  $('invoiceCount').textContent = todaySales.length;
+  $('cartCount').textContent = cart.reduce((n, x) => n + x.qty, 0);
+  $('cartRows').innerHTML = cart.map(x => `<tr><td><b>${esc(x.name)}</b><span class="subline">1 Tab/Unit: ${money(x.price)}</span></td><td>${money(x.price)}</td><td><input class="qty-input" type="number" min="1" max="${x.stock}" value="${x.qty}" data-cartqty="${x.id}"></td><td>${money(x.price * x.qty)}</td><td><button class="tiny delete" data-cartdel="${x.id}">×</button></td></tr>`).join('');
+  $('cartEmpty').classList.toggle('hidden', cart.length > 0);
+  const totals = cartTotals();
+  $('billSubtotal').textContent = money(totals.subtotal);
+  $('billDiscount').textContent = money(totals.discount);
+  $('billTotal').textContent = money(totals.total);
+  const paid = Number($('paidAmount').value || 0);
+  $('billChange').textContent = money(Math.max(0, paid - totals.total));
+  $('salesRows').innerHTML = sales.slice(0, 8).map(s => `<tr><td><b>${esc(s.invoice)}</b></td><td>${new Date(s.createdAt).toLocaleString()}</td><td>${esc(s.customer || 'Walk-in')}</td><td>${s.items.reduce((n, x) => n + x.qty, 0)}</td><td>${money(s.total)}</td><td><button class="tiny" data-print="${s.id}">Print</button></td></tr>`).join('');
+  $('salesEmpty').classList.toggle('hidden', sales.length > 0);
+}
+
+function addToCart(m) {
+  if (!m) { showToast('Medicine not found.'); return; }
+  if (expiryState(m.expiry) === 'expired') { showToast('Expired stock cannot be sold.'); return; }
+  const unitPrice = getUnitSalePrice(m);
+  let found = cart.find(x => x.id === m.id);
+  if (found) {
+    if (found.qty + 1 > Number(m.qty)) { showToast('Not enough tabs/units in stock.'); return; }
+    found.qty++;
+  } else {
+    if (Number(m.qty) < 1) { showToast('Out of stock.'); return; }
+    cart.push({ id: m.id, name: m.name, batch: m.batch, price: unitPrice, qty: 1, stock: Number(m.qty) });
+  }
+  $('posSearch').value = ''; $('posMatches').innerHTML = ''; renderPOS();
+}
+
+function searchPOS() {
+  const q = $('posSearch').value.trim().toLowerCase();
+  if (!q) { $('posMatches').innerHTML = ''; return; }
+  const matches = medicines.filter(m => [m.name, m.company, m.shelf, m.batch, m.barcode].join(' ').toLowerCase().includes(q)).slice(0, 8);
+  $('posMatches').innerHTML = matches.map(m => {
+    const unitRate = getUnitSalePrice(m), pack = Math.max(1, Number(m.packSize || 1));
+    return `<button class="pos-match" data-posadd="${m.id}"><span><b>${esc(m.name)}</b><small>Salt: ${esc(m.company || '—')} · Shelf: ${esc(m.shelf || '—')} · Box: ${money(m.sale)} (${pack} Tabs)</small></span><b>1 Tab: ${money(unitRate)} · Stock ${m.qty}</b></button>`;
+  }).join('') || '<div class="empty">No matching medicine found.</div>';
+}
+async function completeCheckout() {
+  if (!cart.length) { showToast('Cart is empty.'); return; }
+  const totals = cartTotals(), paid = Number($('paidAmount').value || 0);
+  if (paid < totals.total) { showToast('Cash received is less than bill total.'); return; }
+  for (const item of cart) {
+    const m = medicines.find(x => x.id === item.id);
+    if (!m || Number(m.qty) < item.qty) { showToast('Stock changed. Please review cart.'); return; }
+  }
+  const batch = db.batch();
+  for (const item of cart) {
+    const m = medicines.find(x => x.id === item.id);
+    batch.update(db.collection('medicines').doc(String(m.id)), { qty: Number(m.qty) - item.qty });
+  }
+  const saleId = String(Date.now());
+  const sale = { id: saleId, invoice: 'PMS-' + saleId.slice(-7), createdAt: new Date().toISOString(), customer: $('customerName').value.trim(), items: cart.map(x => ({ ...x })), subtotal: totals.subtotal, discount: totals.discount, total: totals.total, paid, change: paid - totals.total };
+  batch.set(db.collection('sales').doc(saleId), sale);
+  try {
+    await batch.commit();
+  } catch (err) {
+    console.error('Sale save failed:', err);
+    showToast('Sale could not be saved. Check connection and try again.');
+    return;
+  }
+
+  cart = []; $('customerName').value = ''; $('discountAmount').value = '0'; $('paidAmount').value = '0';
+  renderPOS(); printSale(sale); showToast('Sale completed and stock deducted!');
+}
+
+function amountInWords(num) {
+  num = Math.round(Number(num || 0));
+  if (num === 0) return 'ZERO ONLY';
+  const a = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'];
+  const b = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
+  const inWords = n => {
+    if (n < 20) return a[n];
+    if (n < 100) return b[Math.floor(n / 10)] + (n % 10 ? ' ' + a[n % 10] : '');
+    if (n < 1000) return a[Math.floor(n / 100)] + ' HUNDRED' + (n % 100 ? ' ' + inWords(n % 100) : '');
+    if (n < 100000) return inWords(Math.floor(n / 1000)) + ' THOUSAND' + (n % 1000 ? ' ' + inWords(n % 1000) : '');
+    if (n < 10000000) return inWords(Math.floor(n / 100000)) + ' LAC' + (n % 100000 ? ' ' + inWords(n % 100000) : '');
+    return inWords(Math.floor(n / 10000000)) + ' CRORE' + (n % 10000000 ? ' ' + inWords(n % 10000000) : '');
+  };
+  return inWords(num) + ' ONLY';
+}
+
+function printSale(s) {
+  const w = window.open('', '_blank', 'width=380,height=720');
+  if (!w) { showToast('Allow pop-ups to print receipt.'); return; }
+  const dt = new Date(s.createdAt);
+  const dateStr = dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const timeStr = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).replace(' ', '');
+  const totalItems = s.items.reduce((sum, x) => sum + Number(x.qty), 0);
+
+  const doc = w.document;
+  doc.open();
+  doc.write('<title>' + s.invoice + '</title>');
+  doc.write('<style>@page{margin:4mm;size:80mm auto}body{font-family:Arial,sans-serif;width:300px;margin:0 auto;padding:8px;color:#000;font-size:11px}.header{text-align:center;margin-bottom:6px}.header h1{font-size:19px;font-weight:900;margin:0 0 3px}.header p{margin:1px 0;font-size:11px;font-weight:600}.meta-box{border:1.5px solid #000;padding:4px 6px;margin:6px 0;font-size:10.5px;font-weight:600}.meta-row{display:flex;justify-content:space-between;margin-bottom:2px}.meta-row:last-child{margin-bottom:0}table.items{width:100%;border-collapse:collapse;margin-top:4px}table.items th{border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:4px 2px;font-size:10.5px;text-align:left}table.items th.num,table.items td.num{text-align:right}table.items td{padding:3px 2px;font-size:10px;border-bottom:0.5px dotted #888}table.items td.desc{font-weight:600;max-width:135px;word-wrap:break-word}.summary-grid{display:flex;justify-content:space-between;margin-top:6px;border-top:1.5px solid #000;padding-top:4px}.left-col{width:42%;display:flex;flex-direction:column;justify-content:space-between;text-align:center}.items-box{border:1px solid #000;padding:3px 5px;display:flex;justify-content:space-between;font-weight:800;font-size:11px}.thanks{font-weight:900;font-size:10.5px;line-height:1.3;margin-top:8px}.right-col{width:56%;border:1.5px solid #000}.tot-row{display:flex;justify-content:space-between;padding:3px 5px;border-bottom:1px solid #000;font-size:10.5px;font-weight:600}.tot-row:last-child{border-bottom:0}.tot-row.grand{font-weight:900;font-size:12px;background:#f2f2f2}.words{text-align:center;font-size:9.5px;font-weight:800;margin:7px 0 4px;text-transform:uppercase}.footer{text-align:center;font-size:9px;border-top:1px solid #000;padding-top:4px;margin-top:6px;font-weight:700}</style>');
+  doc.write('<div class="header"><h1>' + STORE_NAME + '</h1><p>Prop: ' + STORE_AUTHOR + '</p><p>Ph # ' + STORE_PHONE + '</p></div>');
+  doc.write('<div class="meta-box"><div class="meta-row"><span>' + dateStr + '</span><span>' + timeStr + '</span><span>Cashier: Talha</span></div><div class="meta-row"><span>Inv: ' + esc(s.invoice) + '</span><span>Customer: ' + esc(s.customer || 'Walk-in') + '</span></div></div>');
+  doc.write('<table class="items"><thead><tr><th>Description</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>');
+  s.items.forEach(x => {
+    doc.write('<tr><td class="desc">' + esc(x.name) + '</td><td class="num">' + Number(x.price).toFixed(2) + '</td><td class="num">' + Number(x.qty) + '</td><td class="num">' + (Number(x.price) * Number(x.qty)).toFixed(2) + '</td></tr>');
+  });
+  doc.write('</tbody></table>');
+  doc.write('<div class="summary-grid"><div class="left-col"><div class="items-box"><span>Items</span><span>' + totalItems + '</span></div><div class="thanks">THANK YOU FOR<br>YOUR KIND VISIT</div></div>');
+  doc.write('<div class="right-col"><div class="tot-row"><span>Sub Total</span><span>' + Number(s.subtotal).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row"><span>Discount</span><span>' + Number(s.discount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row grand"><span>Grand Total</span><span>' + Number(s.total).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row"><span>Payment CASH</span><span>' + Number(s.paid).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row"><span>Change</span><span>' + Number(s.change).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div></div></div>');
+  doc.write('<div class="words">RUPEES ' + amountInWords(s.total) + '</div><div class="footer">Software By ' + STORE_AUTHOR + ' · ' + STORE_PHONE + '</div>');
+  doc.close();
+  w.focus();
+  setTimeout(() => w.print(), 300);
+}
+function money(n) { return 'Rs. ' + Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 }); }
+function dateLabel(d) { if (!d) return '—'; return new Date(d + 'T00:00:00').toLocaleDateString('en-GB'); }
+function expiryState(d) { if (!d) return 'none'; let today = new Date(); today.setHours(0, 0, 0, 0); let exp = new Date(d + 'T00:00:00'); let days = Math.ceil((exp - today) / 86400000); return days < 0 ? 'expired' : days <= 90 ? 'expiring' : 'ok'; }
+function stockState(m) { return Number(m.qty) <= Number(m.minQty) ? 'low' : 'good'; }
+
+function setStockFilter(type) {
+  stockFilter = type;
+  ['boxLow', 'boxExpiring', 'boxExpired'].forEach(id => $(id)?.classList.remove('active-filter'));
+  if (type === 'low') $('boxLow')?.classList.add('active-filter');
+  if (type === 'expiring') $('boxExpiring')?.classList.add('active-filter');
+  if (type === 'expired') $('boxExpired')?.classList.add('active-filter');
+  const titles = { all: 'All Alerts (Low & Expiry)', low: 'Low Stock Medicines', expiring: 'Medicines Expiring in 90 Days', expired: 'Expired Medicines' };
+  if ($('stockFilterTitle')) $('stockFilterTitle').textContent = titles[type] || 'Stock & Expiry List';
+  render();
+}
+
+function openStockFilter(type) { setPage('stock'); setStockFilter(type); }
+
+function applyLanguage() {
+  document.documentElement.dir = lang === 'ur' ? 'rtl' : 'ltr';
+  document.documentElement.lang = lang === 'ur' ? 'ur' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(el => { let k = el.dataset.i18n; if (translations[lang][k]) el.textContent = t(k); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => el.placeholder = t(el.dataset.i18nPlaceholder));
+  $('langBtn').textContent = lang === 'en' ? 'اردو' : 'English';
+  render();
+}
+
+function showToast(msg) {
+  let el = $('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function setPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+  $(page + 'Page').classList.remove('hidden');
+  document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+  $('pageTitle').textContent = page === 'billing' ? 'Billing / POS' : t(page === 'stock' ? 'stock' : page);
+  if (page === 'billing') renderPOS();
+}
+function render() {
+  const totalUnits = medicines.reduce((s, m) => s + Number(m.qty), 0), low = medicines.filter(m => stockState(m) === 'low').length;
+  $('statItems').textContent = medicines.length; $('statUnits').textContent = totalUnits.toLocaleString();
+  $('statValue').textContent = money(medicines.reduce((s, m) => s + Number(m.qty) * getUnitPurchasePrice(m), 0));
+  $('statLow').textContent = low; $('stockLow').textContent = low;
+  $('stockExpiry').textContent = medicines.filter(m => expiryState(m.expiry) === 'expiring').length;
+  $('stockExpired').textContent = medicines.filter(m => expiryState(m.expiry) === 'expired').length;
+  $('today').textContent = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  const recent = [...medicines].slice(-5).reverse();
+  $('recentRows').innerHTML = recent.map(m => `<tr><td><b>${esc(m.name)}</b><span class="subline">${esc(m.batch || '')}</span></td><td>${esc(m.company || '—')}</td><td><span class="shelf-tag">${esc(m.shelf || '—')}</span></td><td>${Math.floor(Number(m.qty||0)/Math.max(1,Number(m.packSize||1)))} Boxes + ${Number(m.qty||0)%Math.max(1,Number(m.packSize||1))} Loose</td><td>${dateLabel(m.expiry)}</td></tr>`).join('');
+  $('emptyDash').classList.toggle('hidden', medicines.length > 0);
+
+  const q = ($('searchMedicine').value || '').toLowerCase();
+  const filtered = medicines.filter(m => [m.name, m.company, m.shelf, m.batch, m.barcode].join(' ').toLowerCase().includes(q));
+  $('medicineTotal').textContent = filtered.length + ' / ' + medicines.length;
+
+  let medMobileBox = $('medicineMobileCards');
+  if (medMobileBox && !medMobileBox.dataset.bound) { medMobileBox.addEventListener('click', handleMedicineAction); medMobileBox.dataset.bound = '1'; }
+
+  $('medicineRows').innerHTML = filtered.slice(0, 150).map(m => {
+    const pack = Math.max(1, Number(m.packSize || 1)), unitRate = getUnitSalePrice(m);
+    return `<tr><td><span class="medicine-title">${esc(m.name)}</span><span class="subline">1 Tab: ${money(unitRate)} (${pack}/Box)</span></td><td>${esc(m.company || '—')}</td><td><span class="shelf-tag">${esc(m.shelf || '—')}</span></td><td>${esc(m.batch || '—')}</td><td>${money(m.purchase)}</td><td>${money(m.sale)}</td><td><span class="tag ${stockState(m)}">${Math.floor(Number(m.qty||0)/Math.max(1,Number(m.packSize||1)))} Boxes + ${Number(m.qty||0)%Math.max(1,Number(m.packSize||1))} Loose</span></td><td>${dateLabel(m.expiry)}</td><td><div class="row-actions"><button class="tiny" data-edit="${m.id}">Edit</button><button class="tiny delete" data-delete="${m.id}">Delete</button></div></td></tr>`;
+  }).join('');
+
+  if (medMobileBox) {
+    medMobileBox.innerHTML = filtered.slice(0, 100).map(m => {
+      const pack = Math.max(1, Number(m.packSize || 1)), unitRate = getUnitSalePrice(m);
+      return `<div class="m-card"><div class="m-card-top"><div class="m-card-title">${esc(m.name)}</div><span class="tag ${stockState(m)}">${Math.floor(Number(m.qty||0)/pack)} Boxes + ${Number(m.qty||0)%pack} Loose</span></div><div class="m-card-salt">🧪 ${esc(m.company || 'No Salt Listed')}</div><div class="m-card-grid"><div>Shelf: <b>${esc(m.shelf || '—')}</b></div><div>Box Rate: <b>${money(m.sale)}</b></div><div>1 Tab: <b>${money(unitRate)} (${pack}/Box)</b></div><div>Exp: <b>${dateLabel(m.expiry)}</b></div></div><div class="m-card-actions"><button class="tiny" data-edit="${m.id}">✏️ Edit</button><button class="tiny delete" data-delete="${m.id}">🗑️ Delete</button></div></div>`;
+    }).join('');
+  }
+
+  $('emptyMedicines').classList.toggle('hidden', filtered.length > 0);
+  const stockList = medicines.filter(m => {
+    const es = expiryState(m.expiry), ss = stockState(m);
+    if (stockFilter === 'low') return ss === 'low';
+    if (stockFilter === 'expiring') return es === 'expiring';
+    if (stockFilter === 'expired') return es === 'expired';
+    return es !== 'ok' || ss === 'low';
+  });
+  $('stockRows').innerHTML = stockList.slice(0, 150).map(m => {
+    let es = expiryState(m.expiry), ss = stockState(m);
+    let status = es === 'expired' ? t('expiredStatus') : es === 'expiring' ? t('expiring') : ss === 'low' ? t('low') : t('inStock');
+    let cls = es === 'expired' ? 'expired' : es === 'expiring' || ss === 'low' ? 'low' : 'good';
+    return `<tr><td><b>${esc(m.name)}</b><span class="subline">${esc(m.company || '')}</span></td><td><span class="shelf-tag">${esc(m.shelf || '—')}</span></td><td>${esc(m.batch || '—')}</td><td>${Math.floor(Number(m.qty||0)/pack)} Boxes + ${Number(m.qty||0)%pack} Loose</td><td>${dateLabel(m.expiry)}</td><td><span class="tag ${cls}">${status}</span></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty">No medicines found in this category.</td></tr>';
+}
+
+async function handleMedicineAction(e) {
+  let edit = e.target.closest('[data-edit]')?.dataset.edit, del = e.target.closest('[data-delete]')?.dataset.delete;
+  if (edit) openModal(medicines.find(x => x.id === edit));
+  if (del && confirm(t('deleteConfirm'))) { await db.collection('medicines').doc(del).delete(); showToast(t('deleted')); }
+}
+
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function openModal(m = null) { $('medicineForm').reset(); $('medicineId').value = m?.id || ''; $('modalTitle').textContent = m ? t('editMedicine') : t('addMedicine'); $('medName').value = m?.name || ''; $('medCompany').value = m?.company || ''; $('medShelf').value = m?.shelf || ''; $('medBatch').value = m?.batch || ''; $('medPurchase').value = m?.purchase ?? ''; $('medSale').value = m?.sale ?? ''; if ($('medPackSize')) $('medPackSize').value = m?.packSize ?? 1; $('medQty').value = m?.qty ?? 0; $('medMin').value = m?.minQty ?? 10; $('medExpiry').value = m?.expiry || ''; $('medBarcode').value = m?.barcode || ''; $('medicineModal').classList.remove('hidden'); }
+function closeModal() { $('medicineModal').classList.add('hidden'); }
+
+auth.onAuthStateChanged(user => {
+  if (user) { currentUser = user; $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userPill').textContent = STORE_AUTHOR; setPage('dashboard'); startRealtimeSync(); }
+  else { currentUser = null; stopRealtimeSync(); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');  }
+});
+
+$('loginForm').addEventListener('submit', async e => { e.preventDefault(); let email = $('username').value.trim(), pass = $('password').value; try { await auth.signInWithEmailAndPassword(email, pass); showToast(t('welcomeBack')); } catch (err) { showToast(t('loginError')); } });
+document.querySelectorAll('.nav').forEach(b => b.onclick = () => setPage(b.dataset.page));
+$('logoutBtn').onclick = () => auth.signOut(); $('darkBtn').onclick = toggleDarkMode; $('exportBtn').onclick = exportToExcel;
+$('langBtn').onclick = () => { lang = lang === 'en' ? 'ur' : 'en'; applyLanguage(); };
+$('addMedicineBtn').onclick = () => openModal(); $('addFromDash').onclick = () => { setPage('medicines'); openModal(); };
+$('closeModal').onclick = closeModal; $('cancelModal').onclick = closeModal;
+
+$('medicineForm').onsubmit = async e => {
+  e.preventDefault();
+  let id = $('medicineId').value || String(Date.now());
+  let item = { id, name: $('medName').value.trim(), company: $('medCompany').value.trim(), shelf: $('medShelf').value.trim(), batch: $('medBatch').value.trim(), purchase: Number($('medPurchase').value), sale: Number($('medSale').value), packSize: Math.max(1, Number($('medPackSize')?.value || 1)), qty: Number($('medQty').value), minQty: Number($('medMin').value || 0), expiry: $('medExpiry').value, barcode: $('medBarcode').value.trim() };
+  if (!item.name || $('medPurchase').value === '' || $('medSale').value === '' || $('medQty').value === '') { showToast(t('fillRequired')); return; }
+  await db.collection('medicines').doc(id).set(item); closeModal(); showToast(t('saved'));
+};
+
+$('medicineRows').addEventListener('click', handleMedicineAction); $('searchMedicine').addEventListener('input', render);
+if (localStorage.getItem('pms_dark') === '1') { document.body.classList.add('dark-mode'); $('darkBtn').textContent = '☀️ Light'; }
+initCursorLighting(); applyLanguage();
+
+$('posSearch').addEventListener('input', searchPOS);
+$('posSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); let q = $('posSearch').value.trim().toLowerCase(); let m = medicines.find(x => String(x.barcode || '').toLowerCase() === q) || medicines.find(x => x.name.toLowerCase() === q); if (m) addToCart(m); else searchPOS(); } });
+$('posAdd').onclick = () => { let q = $('posSearch').value.trim().toLowerCase(); let m = medicines.find(x => String(x.barcode || '').toLowerCase() === q) || medicines.find(x => x.name.toLowerCase() === q); if (m) addToCart(m); else searchPOS(); };
+$('posMatches').addEventListener('click', e => { let id = e.target.closest('[data-posadd]')?.dataset.posadd; if (id) addToCart(medicines.find(x => x.id === id)); });
+$('cartRows').addEventListener('change', e => { let id = e.target.dataset.cartqty; if (!id) return; let item = cart.find(x => x.id === id), qty = Math.floor(Number(e.target.value)); if (!item) return; if (qty < 1 || qty > item.stock) { showToast('Quantity is outside available stock.'); renderPOS(); return; } item.qty = qty; renderPOS(); });
+$('cartRows').addEventListener('click', e => { let id = e.target.dataset.cartdel; if (id) { cart = cart.filter(x => x.id !== id); renderPOS(); } });
+$('discountAmount').addEventListener('input', renderPOS); $('paidAmount').addEventListener('input', renderPOS);
+$('completeSale').onclick = completeCheckout;
+$('salesRows').addEventListener('click', e => { let id = e.target.dataset.print; if (id) { let s = sales.find(x => x.id === id); if (s) printSale(s); } });
+
+// Install the app shell for offline opening (requires HTTPS or localhost).
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker:', err));
+  });
+}
