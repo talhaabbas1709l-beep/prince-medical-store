@@ -155,6 +155,8 @@
       if(profile.role==='unassigned')showToast('Owner profile setup required in Firestore users collection.');
     }catch(e){console.error('V2 init',e);showToast('V2 modules could not load. Check Firestore permissions.');}
   }
-  auth.onAuthStateChanged(user=>{if(user){currentUser=user;init();}else{profile=null;unsubs.forEach(u=>u());unsubs=[];}});
+  let initializedUid=null;
+  window.pmsInitV2ForUser=user=>{if(!user||!window.pmsPinUnlocked||initializedUid===user.uid)return;initializedUid=user.uid;currentUser=user;init();};
+  auth.onAuthStateChanged(user=>{if(user){if(window.pmsPinUnlocked)window.pmsInitV2ForUser(user);}else{initializedUid=null;profile=null;unsubs.forEach(u=>u());unsubs=[];}});
   window.addEventListener('online',()=>{if(currentUser)autoBackup();});
 })();

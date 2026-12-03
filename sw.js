@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prince-medical-store-v7';
+const CACHE_NAME = 'prince-medical-store-v8';
 const APP_SHELL = [
   './',
   './index.html',

@@ -428,9 +428,73 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 function openModal(m = null) { $('medicineForm').reset(); $('medicineId').value = m?.id || ''; $('modalTitle').textContent = m ? t('editMedicine') : t('addMedicine'); $('medName').value = m?.name || ''; $('medCompany').value = m?.company || ''; $('medShelf').value = m?.shelf || ''; $('medBatch').value = m?.batch || ''; $('medPurchase').value = m?.purchase ?? ''; $('medSale').value = m?.sale ?? ''; if ($('medPackSize')) $('medPackSize').value = m?.packSize ?? 1; $('medQty').value = m?.qty ?? 0; $('medMin').value = m?.minQty ?? 10; $('medExpiry').value = m?.expiry || ''; $('medBarcode').value = m?.barcode || ''; $('medicineModal').classList.remove('hidden'); }
 function closeModal() { $('medicineModal').classList.add('hidden'); }
 
+// PINs are device-local PBKDF2 hashes. Firebase remains the real account/session provider.
+window.pmsPinUnlocked = false;
+let pmsPinGateUser = null;
+const pmsPinKey = uid => `pms_offline_pin_v1_${uid}`;
+const pmsB64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const pmsUnB64 = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+async function pmsPinHash(pin, salt) {
+  if (!window.crypto?.subtle) throw new Error('Secure PIN storage is not supported by this browser. Open the app using its HTTPS address.');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return pmsB64(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' }, key, 256));
+}
+function pmsPinUI(title, message, fields, status='') {
+  $('pmsPinTitle').textContent = title; $('pmsPinMessage').textContent = message;
+  $('pmsPinFields').innerHTML = fields; $('pmsPinStatus').textContent = status;
+  $('pmsPinGate').classList.remove('hidden'); $('loginView').classList.add('hidden'); $('appView').classList.add('hidden');
+}
+function pmsPinSetup(user, status='') {
+  pmsPinUI('Create your offline PIN', `Set a 4-digit PIN for ${user.email || 'your account'}. It will work on this device after your first online login.`,
+    `<div class="pms-pin-fields"><label for="pmsPinNew">New 4-digit PIN</label><input id="pmsPinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"><label for="pmsPinConfirm">Confirm PIN</label><input id="pmsPinConfirm" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"><button id="pmsPinSave" type="button">Save PIN</button></div>`, status);
+  $('pmsPinSave').onclick = async () => {
+    const a=$('pmsPinNew').value, b=$('pmsPinConfirm').value;
+    if(!/^\d{4}$/.test(a)){ $('pmsPinStatus').textContent='PIN exactly 4 digits ka hona chahiye.'; return; }
+    if(a!==b){ $('pmsPinStatus').textContent='Dono PIN match nahi karte.'; return; }
+    if(!navigator.onLine){ $('pmsPinStatus').textContent='PIN pehli dafa save karne ke liye internet zaroori hai.'; return; }
+    $('pmsPinSave').disabled=true; $('pmsPinStatus').textContent='Saving securely…';
+    try { const salt=crypto.getRandomValues(new Uint8Array(16)); const hash=await pmsPinHash(a,salt); localStorage.setItem(pmsPinKey(user.uid),JSON.stringify({salt:pmsB64(salt),hash,version:1,createdAt:new Date().toISOString()})); pmsPinUnlock(user); }
+    catch(e){ $('pmsPinStatus').textContent=e.message||'PIN save nahi ho saka.'; $('pmsPinSave').disabled=false; }
+  };
+}
+function pmsPinUnlock(user) {
+  window.pmsPinUnlocked=true; $('pmsPinGate').classList.add('hidden'); $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden');
+  const savedPage=localStorage.getItem('pms_last_page')||'dashboard'; setPage($(savedPage+'Page')?savedPage:'dashboard');
+  startRealtimeSync(); window.pmsInitV2ForUser?.(user);
+}
+function pmsPinPrompt(user, status='') {
+  pmsPinUI('Welcome back', `Enter your 4-digit device PIN for ${user.email || 'your account'}.`,
+    `<div class="pms-pin-fields"><label for="pmsPinEnter">4-digit PIN</label><input id="pmsPinEnter" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••"><button id="pmsPinUnlock" type="button">Unlock</button><button id="pmsPinForgot" class="secondary" type="button">Forgot PIN? Reset with password</button><button id="pmsPinSwitch" class="secondary" type="button">Log out / switch account</button></div>`, status);
+  $('pmsPinUnlock').onclick=async()=>{
+    const pin=$('pmsPinEnter').value;
+    if(!/^\d{4}$/.test(pin)){ $('pmsPinStatus').textContent='4-digit PIN enter karein.'; return; }
+    try { const rec=JSON.parse(localStorage.getItem(pmsPinKey(user.uid))||'null'); if(!rec) throw new Error('PIN record nahi mila.'); const hash=await pmsPinHash(pin,pmsUnB64(rec.salt)); const a=pmsUnB64(hash),b=pmsUnB64(rec.hash); let diff=a.length^b.length; for(let i=0;i<Math.min(a.length,b.length);i++)diff|=a[i]^b[i]; if(diff) throw new Error('PIN ghalat hai.'); pmsPinUnlock(user); }
+    catch(e){ $('pmsPinStatus').textContent=e.message==='PIN ghalat hai.'?'PIN ghalat hai. Dobara koshish karein.':(e.message||'PIN verify nahi ho saka.'); }
+  };
+  $('pmsPinSwitch').onclick=async()=>{await auth.signOut();};
+  $('pmsPinForgot').onclick=()=>{
+    if(!navigator.onLine){$('pmsPinStatus').textContent='PIN reset karne ke liye internet zaroori hai.';return;}
+    pmsPinUI('Reset offline PIN','Apne Firebase account ka password enter karke naya PIN banayein.',
+      `<div class="pms-pin-fields"><label for="pmsPinPassword">Account password</label><input id="pmsPinPassword" type="password" autocomplete="current-password" placeholder="Your account password"><button id="pmsPinVerify" type="button">Verify & reset PIN</button><button id="pmsPinBack" class="secondary" type="button">Back</button></div>`);
+    $('pmsPinBack').onclick=()=>pmsPinPrompt(user);
+    $('pmsPinVerify').onclick=async()=>{const password=$('pmsPinPassword').value;if(!password){$('pmsPinStatus').textContent='Password enter karein.';return;}try{$('pmsPinVerify').disabled=true;const credential=firebase.auth.EmailAuthProvider.credential(user.email,password);await user.reauthenticateWithCredential(credential);localStorage.removeItem(pmsPinKey(user.uid));pmsPinSetup(user,'Password verified. Ab naya 4-digit PIN banayein.');}catch(e){$('pmsPinStatus').textContent='Password verify nahi hua. Internet aur password check karein.';$('pmsPinVerify').disabled=false;}};
+  };
+}
+function pmsRequirePin(user) {
+  if(window.pmsPinUnlocked && pmsPinGateUser?.uid===user.uid)return;
+  pmsPinGateUser=user; window.pmsPinUnlocked=false; stopRealtimeSync();
+  let record=null; try{record=localStorage.getItem(pmsPinKey(user.uid));}catch(e){}
+  if(record) pmsPinPrompt(user);
+  else if(navigator.onLine) pmsPinSetup(user);
+  else pmsPinUI('Internet required once','Is account par is device mein abhi PIN set nahi hua. Pehli dafa online login karke 4-digit PIN banayein.',`<div class="pms-pin-fields"><button id="pmsPinRetry" type="button">Try again</button><button id="pmsPinLogout" class="secondary" type="button">Back to login</button></div>`);
+  $('pmsPinRetry')?.addEventListener('click',()=>pmsRequirePin(user));
+  $('pmsPinLogout')?.addEventListener('click',async()=>{await auth.signOut();});
+}
+window.addEventListener('online',()=>{if(pmsPinGateUser&&!window.pmsPinUnlocked)pmsRequirePin(pmsPinGateUser);});
+
 auth.onAuthStateChanged(user => {
-  if (user) { currentUser = user; $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userPill').textContent = user.displayName || user.email || STORE_AUTHOR; const savedPage = localStorage.getItem('pms_last_page') || 'dashboard'; setPage($(savedPage + 'Page') ? savedPage : 'dashboard'); startRealtimeSync(); }
-  else { currentUser = null; appPageHistory = []; currentAppPage = 'dashboard'; try { localStorage.removeItem('pms_last_page'); } catch (_) {} stopRealtimeSync(); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');  }
+  if (user) { currentUser = user; pmsRequirePin(user); }
+  else { window.pmsPinUnlocked=false; pmsPinGateUser=null; currentUser = null; appPageHistory = []; currentAppPage = 'dashboard'; try { localStorage.removeItem('pms_last_page'); } catch (_) {} stopRealtimeSync(); $('pmsPinGate').classList.add('hidden'); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); }
 });
 
 $('loginForm').addEventListener('submit', async e => {

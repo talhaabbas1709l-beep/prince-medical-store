@@ -250,3 +250,18 @@ tbody tr:hover { background: rgba(18, 163, 151, 0.06); }
 /* Password recovery action */
 .forgot-password{display:block;margin:10px auto 0;border:0;background:transparent;color:#087f78;font-weight:700;text-decoration:underline;cursor:pointer;padding:7px 10px}
 .forgot-password:hover{opacity:.8}
+
+
+/* Secure local PIN screen */
+.pms-pin-gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(135deg,#092638,#087f78)}
+.pms-pin-gate.hidden{display:none!important}
+.pms-pin-card{width:min(100%,390px);padding:28px 24px;border-radius:22px;background:var(--panel,#fff);box-shadow:0 22px 70px rgba(0,0,0,.28);text-align:center}
+.pms-pin-logo{width:76px;height:76px;object-fit:contain;margin:0 auto 10px}
+.pms-pin-card h2{margin:8px 0;color:var(--navy,#102f43)}
+.pms-pin-card .muted{margin:8px 0 18px}
+.pms-pin-fields{display:grid;gap:10px;text-align:left}
+.pms-pin-fields label{font-weight:700;font-size:13px;margin-top:5px}
+.pms-pin-fields input{width:100%;padding:13px 14px;border:1px solid var(--line,#dbe3e8);border-radius:11px;font-size:18px;letter-spacing:5px;text-align:center;background:var(--bg,#f6f8fa);color:var(--ink,#172b3a)}
+.pms-pin-fields button{width:100%;margin-top:7px;padding:12px;border:0;border-radius:11px;background:#087f78;color:#fff;font-weight:800;cursor:pointer}
+.pms-pin-fields button.secondary{background:transparent;color:#087f78;border:1px solid #087f78}
+.pms-pin-card .hint{min-height:20px;margin:12px 0 0}

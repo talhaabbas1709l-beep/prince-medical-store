@@ -32,6 +32,18 @@
     </div>
   </div>
 
+  <!-- Device-local offline PIN gate -->
+  <section id="pmsPinGate" class="pms-pin-gate hidden" aria-live="polite">
+    <div class="pms-pin-card">
+      <img src="./logo-original.webp" alt="Prince Medical Store" class="pms-pin-logo">
+      <p class="eyebrow">PRINCE MEDICAL STORE</p>
+      <h2 id="pmsPinTitle">Secure access</h2>
+      <p id="pmsPinMessage" class="muted">Enter your 4-digit PIN.</p>
+      <div id="pmsPinFields"></div>
+      <p id="pmsPinStatus" class="hint" role="status"></p>
+    </div>
+  </section>
+
   <!-- Main App Screen -->
   <div id="appView" class="app hidden">
     <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
