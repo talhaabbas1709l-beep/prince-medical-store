@@ -149,7 +149,7 @@
     for(const item of cart){const m=medicines.find(x=>x.id===item.id);const units=Number(item.qty)*Number(item.unitsPerSale||1);batch.update(db.collection('medicines').doc(String(m.id)),{qty:Number(m.qty)-units});}
     const saleId=String(Date.now());
     const items=cart.map(x=>({...x,unitsSold:Number(x.qty)*Number(x.unitsPerSale||1),costPrice:Number(x.costPrice||0)}));
-    const sale={id:saleId,invoice:'PMS-'+saleId.slice(-7),createdAt:new Date().toISOString(),customer:$('customerName').value.trim(),items,subtotal:totals.subtotal,discount:totals.discount,total:totals.total,paid,change:paid-totals.total,cashier:profile?.name||currentUser?.email||'Staff'};
+    const sale={id:saleId,invoice:'PMS-'+saleId.slice(-7),createdAt:new Date().toISOString(),customer:$('customerName').value.trim(),items,subtotal:totals.subtotal,discount:totals.discount,total:totals.total,paid,change:paid-totals.total,cashier:profile?.name||currentUser?.email||'Staff',cashierUid:currentUser?.uid||'',cashierEmail:currentUser?.email||''};
     batch.set(db.collection('sales').doc(saleId),sale);
     try{await batch.commit();cart=[];$('customerName').value='';$('discountAmount').value='0';$('paidAmount').value='0';renderPOS();printSale(sale);showToast('Sale completed; stock updated.');}
     catch(err){console.error(err);showToast('Sale could not be saved. Check connection and try again.');}

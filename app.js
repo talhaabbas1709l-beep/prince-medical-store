@@ -274,7 +274,7 @@ function printSale(s) {
   doc.write('<title>' + s.invoice + '</title>');
   doc.write('<style>@page{margin:4mm;size:80mm auto}body{font-family:Arial,sans-serif;width:300px;margin:0 auto;padding:8px;color:#000;font-size:11px}.header{text-align:center;margin-bottom:6px}.header h1{font-size:19px;font-weight:900;margin:0 0 3px}.header p{margin:1px 0;font-size:11px;font-weight:600}.meta-box{border:1.5px solid #000;padding:4px 6px;margin:6px 0;font-size:10.5px;font-weight:600}.meta-row{display:flex;justify-content:space-between;margin-bottom:2px}.meta-row:last-child{margin-bottom:0}table.items{width:100%;border-collapse:collapse;margin-top:4px}table.items th{border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:4px 2px;font-size:10.5px;text-align:left}table.items th.num,table.items td.num{text-align:right}table.items td{padding:3px 2px;font-size:10px;border-bottom:0.5px dotted #888}table.items td.desc{font-weight:600;max-width:135px;word-wrap:break-word}.summary-grid{display:flex;justify-content:space-between;margin-top:6px;border-top:1.5px solid #000;padding-top:4px}.left-col{width:42%;display:flex;flex-direction:column;justify-content:space-between;text-align:center}.items-box{border:1px solid #000;padding:3px 5px;display:flex;justify-content:space-between;font-weight:800;font-size:11px}.thanks{font-weight:900;font-size:10.5px;line-height:1.3;margin-top:8px}.right-col{width:56%;border:1.5px solid #000}.tot-row{display:flex;justify-content:space-between;padding:3px 5px;border-bottom:1px solid #000;font-size:10.5px;font-weight:600}.tot-row:last-child{border-bottom:0}.tot-row.grand{font-weight:900;font-size:12px;background:#f2f2f2}.words{text-align:center;font-size:9.5px;font-weight:800;margin:7px 0 4px;text-transform:uppercase}.footer{text-align:center;font-size:9px;border-top:1px solid #000;padding-top:4px;margin-top:6px;font-weight:700}</style>');
   doc.write('<div class="header"><h1>' + STORE_NAME + '</h1><p>Prop: ' + STORE_AUTHOR + '</p><p>Ph # ' + STORE_PHONE + '</p></div>');
-  doc.write('<div class="meta-box"><div class="meta-row"><span>' + dateStr + '</span><span>' + timeStr + '</span><span>Cashier: Talha</span></div><div class="meta-row"><span>Inv: ' + esc(s.invoice) + '</span><span>Customer: ' + esc(s.customer || 'Walk-in') + '</span></div></div>');
+  doc.write('<div class="meta-box"><div class="meta-row"><span>' + dateStr + '</span><span>' + timeStr + '</span><span>Cashier: ' + esc(s.cashier || s.cashierName || STORE_AUTHOR) + '</span></div><div class="meta-row"><span>Inv: ' + esc(s.invoice) + '</span><span>Customer: ' + esc(s.customer || 'Walk-in') + '</span></div></div>');
   doc.write('<table class="items"><thead><tr><th>Description</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>');
   s.items.forEach(x => {
     doc.write('<tr><td class="desc">' + esc(x.name) + '</td><td class="num">' + Number(x.price).toFixed(2) + '</td><td class="num">' + Number(x.qty) + '</td><td class="num">' + (Number(x.price) * Number(x.qty)).toFixed(2) + '</td></tr>');
@@ -320,12 +320,28 @@ function showToast(msg) {
   el.textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-function setPage(page) {
+let appPageHistory = [];
+let currentAppPage = 'dashboard';
+let restoringAppPage = false;
+function setPage(page, options = {}) {
+  if (!$(page + 'Page')) return;
+  if (!appPageHistory.length) {
+    appPageHistory = [page];
+    currentAppPage = page;
+    try { history.replaceState({ pmsPage: page }, '', location.href); } catch (_) {}
+  } else if (options.fromHistory) {
+    currentAppPage = page;
+  } else if (page !== currentAppPage) {
+    appPageHistory.push(page);
+    currentAppPage = page;
+    try { history.pushState({ pmsPage: page }, '', location.href); } catch (_) {}
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
   $(page + 'Page').classList.remove('hidden');
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.page === page));
   $('pageTitle').textContent = page === 'billing' ? 'Billing / POS' : t(page === 'stock' ? 'stock' : page);
   if (page === 'billing') renderPOS();
+  closeMobileMenu();
 }
 function render() {
   const totalUnits = medicines.reduce((s, m) => s + Number(m.qty), 0), low = medicines.filter(m => stockState(m) === 'low').length;
@@ -387,12 +403,101 @@ function closeModal() { $('medicineModal').classList.add('hidden'); }
 
 auth.onAuthStateChanged(user => {
   if (user) { currentUser = user; $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userPill').textContent = STORE_AUTHOR; setPage('dashboard'); startRealtimeSync(); }
-  else { currentUser = null; stopRealtimeSync(); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');  }
+  else { currentUser = null; appPageHistory = []; currentAppPage = 'dashboard'; stopRealtimeSync(); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');  }
 });
 
-$('loginForm').addEventListener('submit', async e => { e.preventDefault(); let email = $('username').value.trim(), pass = $('password').value; try { await auth.signInWithEmailAndPassword(email, pass); showToast(t('welcomeBack')); } catch (err) { showToast(t('loginError')); } });
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = $('loginForm');
+  const button = form.querySelector('button[type="submit"]');
+  const status = $('loginStatus');
+  const email = $('username').value.trim();
+  const pass = $('password').value;
+  if (button) { button.disabled = true; button.textContent = 'Signing in…'; }
+  if (status) status.textContent = 'Connecting securely…';
+  try {
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    await auth.signInWithEmailAndPassword(email, pass);
+    if (status) status.textContent = 'Login successful.';
+    showToast(t('welcomeBack'));
+  } catch (err) {
+    console.error('Prince Medical Store login error:', err);
+    const messages = {
+      'auth/invalid-email': 'Email address sahi nahi hai.',
+      'auth/user-not-found': 'Is email ka account nahi mila.',
+      'auth/wrong-password': 'Password ghalat hai.',
+      'auth/invalid-credential': 'Email ya password ghalat hai.',
+      'auth/network-request-failed': 'Internet connection check karein, phir dobara try karein.',
+      'auth/too-many-requests': 'Bohat zyada attempts hue. Kuch dair baad try karein.',
+      'auth/operation-not-allowed': 'Firebase mein Email/Password sign-in enable nahi hai.',
+      'auth/unauthorized-domain': 'Firebase Authentication mein is website ka domain add nahi hai.'
+    };
+    const message = messages[err.code] || ('Login nahi ho saka: ' + (err.message || err.code || 'Unknown error'));
+    if (status) status.textContent = message;
+    showToast(message);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = t('signIn'); }
+  }
+});
+function closeMobileMenu() {
+  const app = $('appView'), btn = $('mobileMenuBtn');
+  if (app) app.classList.remove('menu-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function toggleMobileMenu() {
+  const app = $('appView'), btn = $('mobileMenuBtn');
+  if (!app || !btn) return;
+  const opened = app.classList.toggle('menu-open');
+  btn.setAttribute('aria-expanded', String(opened));
+}
+// Place mobile dashboard controls below the greeting; keep desktop toolbar unchanged.
+(function setupMobileDashboardHeader(){
+  const actions = document.querySelector('.top-actions');
+  const target = $('mobileDashboardActions');
+  if (actions && target) {
+    ['exportBtn','darkBtn','langBtn'].forEach(id => { const el = $(id); if (el) target.appendChild(el); });
+  }
+})();
+$('mobileMenuBtn')?.addEventListener('click', toggleMobileMenu);
+$('sidebarOverlay')?.addEventListener('click', closeMobileMenu);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMobileMenu(); });
+
+// Android/browser Back and mobile edge-swipe navigation.
+window.addEventListener('popstate', event => {
+  const app = $('appView');
+  if (!app || app.classList.contains('hidden')) return;
+  if (app.classList.contains('menu-open')) { closeMobileMenu(); return; }
+  if (appPageHistory.length > 1) {
+    appPageHistory.pop();
+    const previous = appPageHistory[appPageHistory.length - 1];
+    setPage(previous, { fromHistory: true });
+  }
+});
+let edgeTouchStart = null;
+document.addEventListener('touchstart', event => {
+  if (event.touches.length !== 1) { edgeTouchStart = null; return; }
+  const touch = event.touches[0];
+  const edge = 28;
+  if (touch.clientX <= edge || touch.clientX >= window.innerWidth - edge) {
+    edgeTouchStart = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+  } else edgeTouchStart = null;
+}, { passive: true });
+document.addEventListener('touchend', event => {
+  if (!edgeTouchStart || !event.changedTouches.length) return;
+  const start = edgeTouchStart; edgeTouchStart = null;
+  const touch = event.changedTouches[0];
+  const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+  if (Date.now() - start.time > 700 || Math.abs(dx) < 85 || Math.abs(dy) > 90) return;
+  const app = $('appView');
+  if (!app || app.classList.contains('hidden')) return;
+  if (app.classList.contains('menu-open')) { closeMobileMenu(); return; }
+  if (appPageHistory.length > 1) history.back();
+}, { passive: true });
+document.querySelector('.sidebar nav')?.addEventListener('click', e => {
+  if (e.target.closest('.nav')) closeMobileMenu();
+});
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => setPage(b.dataset.page));
-$('logoutBtn').onclick = () => auth.signOut(); $('darkBtn').onclick = toggleDarkMode; $('exportBtn').onclick = exportToExcel;
+$('logoutBtn').onclick = () => auth.signOut(); $('logoutBtnDesktop')?.addEventListener('click', () => auth.signOut()); $('darkBtn').onclick = toggleDarkMode; $('exportBtn').onclick = exportToExcel;
 $('langBtn').onclick = () => { lang = lang === 'en' ? 'ur' : 'en'; applyLanguage(); };
 $('addMedicineBtn').onclick = () => openModal(); $('addFromDash').onclick = () => { setPage('medicines'); openModal(); };
 $('closeModal').onclick = closeModal; $('cancelModal').onclick = closeModal;

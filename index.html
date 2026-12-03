@@ -4,16 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Prince Medical Store — By Talha Abbas</title>
-  <link rel="icon" href="./logo.png" type="image/png">
+  <link rel="icon" href="./logo-original.webp" type="image/png">
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#087f78">\n  <link rel="stylesheet" href="./styles.css">
+  <meta name="theme-color" content="#087f78">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 
   <!-- Login Screen -->
   <div id="loginView" class="login-wrap">
     <div class="login-card">
-      <img src="./logo.png" onerror="this.onerror=null;this.src='logo.svg';" alt="Prince Medical Store" class="brand-logo">
+      <img src="./logo-original.webp" onerror="this.onerror=null;this.src='logo-original.webp';" alt="Prince Medical Store" class="brand-logo">
       <p class="eyebrow">PHARMACY MANAGEMENT SYSTEM</p>
       <h1>Prince Medical Store</h1>
       <div class="author-badge">By Talha Abbas</div>
@@ -25,15 +26,17 @@
         <input id="password" type="password" placeholder="••••••••" required>
         <button type="submit" class="primary full" data-i18n="signIn">Sign in</button>
       </form>
+      <p id="loginStatus" class="hint" role="status" aria-live="polite"></p>
       <p class="hint">Authorized Access Only · Ph # 0326-1530170</p>
     </div>
   </div>
 
   <!-- Main App Screen -->
   <div id="appView" class="app hidden">
-    <aside class="sidebar">
+    <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
+    <aside class="sidebar" id="appSidebar">
       <div class="side-brand">
-        <img src="./logo.png" onerror="this.onerror=null;this.src='logo.svg';" alt="Logo" class="side-logo">
+        <img src="./logo-original.webp" onerror="this.onerror=null;this.src='logo-original.webp';" alt="Logo" class="side-logo">
         <div>
           <b>Prince Medical Store</b>
           <small>By Talha Abbas</small>
@@ -44,6 +47,7 @@
         <button class="nav" data-page="medicines"><span>💊</span><span data-i18n="medicines">Medicines</span></button>
         <button class="nav" data-page="billing"><span>🧾</span><span>Billing / POS</span></button>
         <button class="nav" data-page="stock"><span>📦</span><span data-i18n="stock">Stock</span></button>
+        <button class="nav mobile-logout" id="logoutBtn" type="button"><span>🚪</span><span data-i18n="logout">Log out</span></button>
       </nav>
       <div class="side-bottom">
         <span class="online-dot"></span><span data-i18n="offlineReady">Cloud Synced</span>
@@ -51,14 +55,16 @@
     </aside>
 
     <main class="main">
+      <div class="mobile-brand"><img src="./logo-original.webp" alt="Prince Medical Store logo"><strong>Prince Medical Store</strong></div>
       <header class="topbar">
+        <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
         <h2 id="pageTitle" data-i18n="dashboard">Dashboard</h2>
         <div class="top-actions">
           <button id="exportBtn" class="ghost">📥 Excel</button>
           <button id="darkBtn" class="ghost">🌙 Dark</button>
           <button id="langBtn" class="ghost">اردو</button>
           <span id="userPill" class="user-pill">Talha Abbas</span>
-          <button id="logoutBtn" class="secondary" data-i18n="logout">Log out</button>
+          <button id="logoutBtnDesktop" class="secondary" type="button" data-i18n="logout">Log out</button>
         </div>
       </header>
 
@@ -68,6 +74,7 @@
           <div>
             <h3 data-i18n="welcome">Good day, Talha!</h3>
             <p data-i18n="overviewSub">Here is your store overview.</p>
+            <div class="mobile-dashboard-actions" id="mobileDashboardActions"></div>
           </div>
           <span id="today" class="date-chip"></span>
         </div>
