@@ -99,6 +99,24 @@
     let stream=null,scanTimer=null;
     $('startScan').onclick=async()=>{if(!('BarcodeDetector'in window)){showToast('Barcode camera scanning is not supported in this browser. Use manual barcode entry.');return;}try{const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','qr_code']});stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const video=$('barcodeVideo');video.srcObject=stream;video.hidden=false;await video.play();const tick=async()=>{if(!stream)return;try{const codes=await detector.detect(video);if(codes.length){const value=codes[0].rawValue;$('manualBarcode').value=value;$('scanResult').textContent='Scanned: '+value;$('findBarcode').click();$('stopScan').click();return;}}catch(e){}scanTimer=setTimeout(tick,300);};tick();}catch(err){showToast('Camera permission denied or camera unavailable');}};
     $('stopScan').onclick=()=>{if(scanTimer)clearTimeout(scanTimer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('barcodeVideo').hidden=true;};
+    // Add/Edit Medicine form scanner: uses the same browser camera barcode API as the Barcode menu.
+    let medicineStream=null, medicineScanTimer=null, medicineScanActive=false;
+    const stopMedicineScan=()=>{medicineScanActive=false;if(medicineScanTimer)clearTimeout(medicineScanTimer);medicineScanTimer=null;if(medicineStream){medicineStream.getTracks().forEach(t=>t.stop());medicineStream=null;}const video=$('medBarcodeVideo');if(video){video.pause();video.srcObject=null;video.hidden=true;}const panel=$('medicineScanPanel');if(panel)panel.classList.add('hidden');};
+    $('scanMedicineBarcode').onclick=async()=>{
+      if(!window.isSecureContext){showToast('Camera scan ke liye app HTTPS par kholain.');return;}
+      if(!navigator.mediaDevices?.getUserMedia){showToast('Is browser mein camera access available nahi.');return;}
+      if(!('BarcodeDetector'in window)){showToast('Is browser mein camera barcode scan supported nahi. Menu scanner ki tarah manual barcode input use karein.');return;}
+      try{
+        const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf']});
+        const panel=$('medicineScanPanel'),video=$('medBarcodeVideo'),status=$('medBarcodeScanStatus');panel.classList.remove('hidden');status.textContent='Camera khul raha hai…';
+        medicineStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+        video.srcObject=medicineStream;video.hidden=false;await video.play();medicineScanActive=true;status.textContent='Barcode ko camera ke samne rakhein…';
+        const scan=async()=>{if(!medicineScanActive||!medicineStream)return;try{const found=await detector.detect(video);if(found.length){$('medBarcode').value=found[0].rawValue;$('medBarcode').dispatchEvent(new Event('input',{bubbles:true}));status.textContent='Barcode mil gaya: '+found[0].rawValue;stopMedicineScan();showToast('Barcode field mein add ho gaya');return;}}catch(err){console.warn('Medicine barcode scan:',err);}medicineScanTimer=setTimeout(scan,250);};scan();
+      }catch(err){console.error(err);stopMedicineScan();showToast('Camera permission dein ya browser camera check karein.');}
+    };
+    $('stopMedicineBarcodeScan').onclick=stopMedicineScan;
+    $('closeModal').addEventListener('click',stopMedicineScan);$('cancelModal').addEventListener('click',stopMedicineScan);
+    $('medicineForm').addEventListener('submit',stopMedicineScan);
     $('completeSale').onclick=window.completeCheckout;
     $('staffForm').onsubmit=async e=>{e.preventDefault();if(role()!=='owner')return showToast('Owner permission required');const name=$('staffName').value.trim(),email=$('staffEmail').value.trim(),password=$('staffPassword').value,staffRole=$('staffRole').value;if(password.length<6)return showToast('Password must be at least 6 characters');let secondary;try{secondary=firebase.apps.find(a=>a.name==='PMS_STAFF')||firebase.initializeApp(firebaseConfig,'PMS_STAFF');const cred=await secondary.auth().createUserWithEmailAndPassword(email,password);await db.collection('users').doc(cred.user.uid).set({name,email,role:staffRole,createdAt:new Date().toISOString(),createdBy:currentUser.uid});await secondary.auth().signOut();e.target.reset();showToast('Staff account created');}catch(err){console.error(err);showToast(err.message||'Could not create staff account');}};
   }
@@ -131,7 +149,7 @@
     for(const item of cart){const m=medicines.find(x=>x.id===item.id);const units=Number(item.qty)*Number(item.unitsPerSale||1);batch.update(db.collection('medicines').doc(String(m.id)),{qty:Number(m.qty)-units});}
     const saleId=String(Date.now());
     const items=cart.map(x=>({...x,unitsSold:Number(x.qty)*Number(x.unitsPerSale||1),costPrice:Number(x.costPrice||0)}));
-    const sale={id:saleId,invoice:'PMS-'+saleId.slice(-7),createdAt:new Date().toISOString(),customer:$('customerName').value.trim(),items,subtotal:totals.subtotal,discount:totals.discount,total:totals.total,paid,change:paid-totals.total,cashier:profile?.name||currentUser?.email||'Staff',cashierUid:currentUser?.uid||'',cashierEmail:currentUser?.email||''};
+    const sale={id:saleId,invoice:'PMS-'+saleId.slice(-7),createdAt:new Date().toISOString(),customer:$('customerName').value.trim(),items,subtotal:totals.subtotal,discount:totals.discount,total:totals.total,paid,change:paid-totals.total,cashier:profile?.name||currentUser?.email||'Staff'};
     batch.set(db.collection('sales').doc(saleId),sale);
     try{await batch.commit();cart=[];$('customerName').value='';$('discountAmount').value='0';$('paidAmount').value='0';renderPOS();printSale(sale);showToast('Sale completed; stock updated.');}
     catch(err){console.error(err);showToast('Sale could not be saved. Check connection and try again.');}
@@ -145,9 +163,7 @@
       const ref=db.collection('users').doc(currentUser.uid);const snap=await ref.get();
       if(snap.exists)profile={id:snap.id,...snap.data()};
       else {profile={id:currentUser.uid,name:currentUser.email,email:currentUser.email,role:'unassigned'};}
-      $('userPill').textContent=(profile.name||profile.email)+' · '+profile.role;
-      const greeting = document.querySelector('.welcome h3');
-      if (greeting) greeting.textContent = (document.documentElement.lang === 'ur' ? 'خوش آمدید، ' : 'Good day, ') + (profile.name || profile.email || 'User') + (document.documentElement.lang === 'ur' ? '!' : '!');
+      $('userPill').textContent=(profile.name||profile.email)+' · '+profile.role; window.pmsProfile=profile; const greeting=document.querySelector('[data-i18n="welcome"]'); if(greeting) greeting.textContent='Good day, '+(profile.name||profile.email||'User')+'!';
       listen('purchases',x=>purchases=x);listen('customers',x=>customers=x);listen('suppliers',x=>suppliers=x);if(profile.role==='owner')listen('users',x=>profiles=x);else profiles=[];
       bindForms();setTimeout(autoBackup,1200);setInterval(autoBackup,5*60*1000);setTimeout(cloudBackupDaily,5000);
       if(profile.role==='unassigned')showToast('Owner profile setup required in Firestore users collection.');
