@@ -111,11 +111,3 @@ IMPORTANT V2 NOTES
 - This package has passed static JavaScript syntax checks, but live Firebase
   authentication, Firestore rules, offline sync, camera permissions and actual
   device-to-device sync must be tested in your Firebase project before live use.
-
-
-LATEST UPDATE NOTES (2026-12-03)
-- Receipt print layout refreshed with a navy/green decorative border, large centered Prince Medical Store logo, complete bill lines, cashier name, and store name/phone only. No store address is printed.
-- Dashboard greeting now uses the signed-in user's Firestore profile name (for example, Good day, Ahmed).
-- Owner login has a Forgot Password link that sends Firebase's reset email to the registered owner email.
-- Owner can send a password-reset email to a staff member from Staff Accounts.
-- Staff sign-in in this package remains Firebase Email/Password. A secure username + PIN login with owner-managed PIN reset needs a trusted server-side authentication endpoint (Firebase Admin SDK / Cloud Function); it is intentionally not simulated with a client-side PIN or exposed Firestore PIN records.
