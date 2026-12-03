@@ -72,35 +72,8 @@
     $('rSales').textContent=money2(total);$('rCost').textContent=money2(cost);$('rProfit').textContent=money2(profit);
     $('reportRows').innerHTML=list.slice(0,200).map(s=>{const c=getCost(s);return `<tr><td>${esc2(s.invoice)}</td><td>${new Date(s.createdAt).toLocaleDateString()}</td><td>${money2(s.total)}</td><td>${c===null?'—':money2(c)}</td><td>${c===null?'—':money2(Number(s.total||0)-c)}</td></tr>`;}).join('');
   }
-function renderStaff(){
-  if(!$('staffRows'))return;
-  $('staffRows').innerHTML=profiles.map(p=>`
-    <tr>
-      <td>${esc2(p.name)}</td>
-      <td>${esc2(p.email)}</td>
-      <td>${esc2(p.role)}</td>
-      <td>${esc2(p.id)}</td>
-      <td><button class="tiny delete" data-remove="${esc2(p.id)}">Remove</button></td>
-    </tr>
-  `).join('');
-
-  $('staffRows').querySelectorAll('[data-remove]').forEach(b=>{
-    b.onclick=async()=>{
-      if(role()!=='owner')return showToast('Owner only');
-      const id=b.dataset.remove;
-      const p=profiles.find(x=>x.id===id);
-      if(!p)return;
-      if(!confirm('Remove access for '+p.name+'?'))return;
-      try{
-        await db.collection('users').doc(id).delete();
-        showToast('Staff access removed');
-      }catch(e){
-        console.error(e);
-        showToast('Could not remove staff');
-      }
-    };
-  });
-}  async function cloudBackupDaily(){
+  function renderStaff(){if($('staffRows'))$('staffRows').innerHTML=profiles.map(p=>`<tr><td>${esc2(p.name)}</td><td>${esc2(p.email)}</td><td>${esc2(p.role)}</td><td>${esc2(p.id)}</td></tr>`).join('');}
+  async function cloudBackupDaily(){
     if(!currentUser||role()!=='owner')return;
     const day=new Date().toISOString().slice(0,10);if(localStorage.getItem('pms_cloud_backup_day')===day)return;
     try{
@@ -158,7 +131,7 @@ function renderStaff(){
     for(const item of cart){const m=medicines.find(x=>x.id===item.id);const units=Number(item.qty)*Number(item.unitsPerSale||1);batch.update(db.collection('medicines').doc(String(m.id)),{qty:Number(m.qty)-units});}
     const saleId=String(Date.now());
     const items=cart.map(x=>({...x,unitsSold:Number(x.qty)*Number(x.unitsPerSale||1),costPrice:Number(x.costPrice||0)}));
-    const sale={id:saleId,invoice:'PMS-'+saleId.slice(-7),createdAt:new Date().toISOString(),customer:$('customerName').value.trim(),items,subtotal:totals.subtotal,discount:totals.discount,total:totals.total,paid,change:paid-totals.total,cashier:profile?.name||currentUser?.email||'Staff'};
+    const sale={id:saleId,invoice:'PMS-'+saleId.slice(-7),createdAt:new Date().toISOString(),customer:$('customerName').value.trim(),items,subtotal:totals.subtotal,discount:totals.discount,total:totals.total,paid,change:paid-totals.total,cashier:profile?.name||currentUser?.email||'Staff',cashierUid:currentUser?.uid||'',cashierEmail:currentUser?.email||''};
     batch.set(db.collection('sales').doc(saleId),sale);
     try{await batch.commit();cart=[];$('customerName').value='';$('discountAmount').value='0';$('paidAmount').value='0';renderPOS();printSale(sale);showToast('Sale completed; stock updated.');}
     catch(err){console.error(err);showToast('Sale could not be saved. Check connection and try again.');}
