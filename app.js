@@ -262,30 +262,45 @@ function amountInWords(num) {
 }
 
 function printSale(s) {
-  const w = window.open('', '_blank', 'width=380,height=720');
+  const w = window.open('', '_blank', 'width=420,height=760');
   if (!w) { showToast('Allow pop-ups to print receipt.'); return; }
   const dt = new Date(s.createdAt);
   const dateStr = dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const timeStr = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).replace(' ', '');
+  const timeStr = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   const totalItems = s.items.reduce((sum, x) => sum + Number(x.qty), 0);
-
+  const logoUrl = new URL('./logo-original.webp', window.location.href).href;
   const doc = w.document;
   doc.open();
-  doc.write('<title>' + s.invoice + '</title>');
-  doc.write('<style>@page{margin:4mm;size:80mm auto}body{font-family:Arial,sans-serif;width:300px;margin:0 auto;padding:8px;color:#000;font-size:11px}.header{text-align:center;margin-bottom:6px}.header h1{font-size:19px;font-weight:900;margin:0 0 3px}.header p{margin:1px 0;font-size:11px;font-weight:600}.meta-box{border:1.5px solid #000;padding:4px 6px;margin:6px 0;font-size:10.5px;font-weight:600}.meta-row{display:flex;justify-content:space-between;margin-bottom:2px}.meta-row:last-child{margin-bottom:0}table.items{width:100%;border-collapse:collapse;margin-top:4px}table.items th{border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:4px 2px;font-size:10.5px;text-align:left}table.items th.num,table.items td.num{text-align:right}table.items td{padding:3px 2px;font-size:10px;border-bottom:0.5px dotted #888}table.items td.desc{font-weight:600;max-width:135px;word-wrap:break-word}.summary-grid{display:flex;justify-content:space-between;margin-top:6px;border-top:1.5px solid #000;padding-top:4px}.left-col{width:42%;display:flex;flex-direction:column;justify-content:space-between;text-align:center}.items-box{border:1px solid #000;padding:3px 5px;display:flex;justify-content:space-between;font-weight:800;font-size:11px}.thanks{font-weight:900;font-size:10.5px;line-height:1.3;margin-top:8px}.right-col{width:56%;border:1.5px solid #000}.tot-row{display:flex;justify-content:space-between;padding:3px 5px;border-bottom:1px solid #000;font-size:10.5px;font-weight:600}.tot-row:last-child{border-bottom:0}.tot-row.grand{font-weight:900;font-size:12px;background:#f2f2f2}.words{text-align:center;font-size:9.5px;font-weight:800;margin:7px 0 4px;text-transform:uppercase}.footer{text-align:center;font-size:9px;border-top:1px solid #000;padding-top:4px;margin-top:6px;font-weight:700}</style>');
-  doc.write('<div class="header"><h1>' + STORE_NAME + '</h1><p>Prop: ' + STORE_AUTHOR + '</p><p>Ph # ' + STORE_PHONE + '</p></div>');
-  doc.write('<div class="meta-box"><div class="meta-row"><span>' + dateStr + '</span><span>' + timeStr + '</span><span>Cashier: ' + esc(s.cashier || s.cashierName || STORE_AUTHOR) + '</span></div><div class="meta-row"><span>Inv: ' + esc(s.invoice) + '</span><span>Customer: ' + esc(s.customer || 'Walk-in') + '</span></div></div>');
+  doc.write('<title>' + esc(s.invoice) + '</title>');
+  doc.write(`<style>
+    @page{size:80mm auto;margin:3mm}
+    *{box-sizing:border-box}body{font-family:Arial,sans-serif;width:100%;max-width:300px;margin:0 auto;padding:5px;color:#102f55;font-size:11px;background:#fff}
+    .receipt{border:2px solid #102f55;outline:1px solid #13845c;outline-offset:-6px;padding:12px 9px 10px;border-radius:13px}
+    .header{text-align:center;border-bottom:1px solid #102f55;padding:2px 3px 8px;margin-bottom:7px}
+    .logo{display:block;width:112px;height:92px;object-fit:contain;margin:0 auto 3px}
+    .header h1{font-size:19px;font-weight:900;letter-spacing:.2px;margin:2px 0 3px;color:#102f55}
+    .header .phone{font-size:11px;font-weight:700;margin:3px 0 0;color:#13845c}
+    .meta{font-size:10px;font-weight:600;line-height:1.65;margin:6px 0 8px;border-bottom:1px dashed #789;padding-bottom:6px}
+    .meta-line{display:flex;justify-content:space-between;gap:5px}.meta-line span:last-child{text-align:right}
+    table.items{width:100%;border-collapse:collapse;margin-top:5px;color:#111}table.items th{background:#102f55;color:#fff;padding:5px 3px;font-size:9.5px;text-align:left}
+    table.items th.num,table.items td.num{text-align:right}table.items td{padding:5px 3px;font-size:9.5px;border-bottom:1px solid #cbd5e1;vertical-align:top}
+    table.items td.desc{font-weight:700;max-width:115px;overflow-wrap:anywhere}
+    .summary{margin-top:8px;border-top:1px solid #102f55;padding-top:5px}.tot-row{display:flex;justify-content:space-between;padding:3px 2px;font-size:10.5px;font-weight:600}
+    .tot-row.grand{margin-top:3px;background:#102f55;color:#fff;border-radius:5px;padding:7px 6px;font-size:12px;font-weight:900}
+    .words{text-align:center;font-size:9px;font-weight:800;margin:8px 0 5px;text-transform:uppercase;line-height:1.4}
+    .thanks{text-align:center;border-top:1px dashed #789;padding-top:7px;margin-top:6px;font-size:12px;font-weight:900;color:#13845c}
+    .footer{text-align:center;font-size:9px;padding-top:5px;margin-top:5px;font-weight:700;color:#102f55}
+    @media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+  </style>`);
+  doc.write('<div class="receipt"><div class="header"><img class="logo" src="' + logoUrl + '" alt="Prince Medical Store"><h1>' + STORE_NAME + '</h1><p class="phone">Ph # ' + STORE_PHONE + '</p></div>');
+  doc.write('<div class="meta"><div class="meta-line"><span>' + dateStr + ' · ' + timeStr + '</span><span>Inv: ' + esc(s.invoice) + '</span></div><div class="meta-line"><span>Customer: ' + esc(s.customer || 'Walk-in') + '</span><span>Cashier: ' + esc(s.cashier || s.cashierName || STORE_AUTHOR) + '</span></div></div>');
   doc.write('<table class="items"><thead><tr><th>Description</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>');
-  s.items.forEach(x => {
-    doc.write('<tr><td class="desc">' + esc(x.name) + '</td><td class="num">' + Number(x.price).toFixed(2) + '</td><td class="num">' + Number(x.qty) + '</td><td class="num">' + (Number(x.price) * Number(x.qty)).toFixed(2) + '</td></tr>');
-  });
-  doc.write('</tbody></table>');
-  doc.write('<div class="summary-grid"><div class="left-col"><div class="items-box"><span>Items</span><span>' + totalItems + '</span></div><div class="thanks">THANK YOU FOR<br>YOUR KIND VISIT</div></div>');
-  doc.write('<div class="right-col"><div class="tot-row"><span>Sub Total</span><span>' + Number(s.subtotal).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row"><span>Discount</span><span>' + Number(s.discount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row grand"><span>Grand Total</span><span>' + Number(s.total).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row"><span>Payment CASH</span><span>' + Number(s.paid).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row"><span>Change</span><span>' + Number(s.change).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div></div></div>');
-  doc.write('<div class="words">RUPEES ' + amountInWords(s.total) + '</div><div class="footer">Software By ' + STORE_AUTHOR + ' · ' + STORE_PHONE + '</div>');
+  s.items.forEach(x => { doc.write('<tr><td class="desc">' + esc(x.name) + '</td><td class="num">' + Number(x.price).toFixed(2) + '</td><td class="num">' + Number(x.qty) + '</td><td class="num">' + (Number(x.price) * Number(x.qty)).toFixed(2) + '</td></tr>'); });
+  doc.write('</tbody></table><div class="summary"><div class="tot-row"><span>Items</span><span>' + totalItems + '</span></div><div class="tot-row"><span>Sub Total</span><span>' + Number(s.subtotal).toFixed(2) + '</span></div><div class="tot-row"><span>Discount</span><span>' + Number(s.discount).toFixed(2) + '</span></div><div class="tot-row grand"><span>Grand Total</span><span>Rs. ' + Number(s.total).toFixed(2) + '</span></div><div class="tot-row"><span>Payment CASH</span><span>' + Number(s.paid).toFixed(2) + '</span></div><div class="tot-row"><span>Change</span><span>' + Number(s.change).toFixed(2) + '</span></div></div>');
+  doc.write('<div class="words">RUPEES ' + amountInWords(s.total) + '</div><div class="thanks">THANK YOU!<br>VISIT AGAIN</div><div class="footer">' + STORE_NAME + ' · ' + STORE_PHONE + '</div></div>');
   doc.close();
   w.focus();
-  setTimeout(() => w.print(), 300);
+  setTimeout(() => w.print(), 500);
 }
 function money(n) { return 'Rs. ' + Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 }); }
 function dateLabel(d) { if (!d) return '—'; return new Date(d + 'T00:00:00').toLocaleDateString('en-GB'); }
@@ -450,6 +465,18 @@ function toggleMobileMenu() {
   const opened = app.classList.toggle('menu-open');
   btn.setAttribute('aria-expanded', String(opened));
 }
+// Place mobile dashboard controls below the greeting; keep desktop toolbar unchanged.
+(function setupMobileDashboardHeader(){
+  const actions = document.querySelector('.top-actions');
+  const target = $('mobileDashboardActions');
+  if (!actions || !target) return;
+  const moveControls = () => {
+    const destination = window.matchMedia('(max-width: 680px)').matches ? target : actions;
+    ['exportBtn','darkBtn','langBtn'].forEach(id => { const el = $(id); if (el && el.parentElement !== destination) destination.appendChild(el); });
+  };
+  moveControls();
+  window.addEventListener('resize', moveControls);
+})();
 $('mobileMenuBtn')?.addEventListener('click', toggleMobileMenu);
 $('sidebarOverlay')?.addEventListener('click', closeMobileMenu);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMobileMenu(); });

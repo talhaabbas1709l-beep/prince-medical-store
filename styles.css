@@ -217,3 +217,21 @@ tbody tr:hover { background: rgba(18, 163, 151, 0.06); }
 #barcodeVideo { display:block; margin:12px auto; object-fit:cover; }
 .form-note { color:var(--muted); font-size:11px; line-height:1.55; }
 @media(max-width:760px){ #posUnitMode { min-width:110px; } }
+
+
+/* Refined mobile header and dashboard controls */
+.mobile-brand { display:none; }
+.mobile-dashboard-actions { display:none; }
+@media (max-width:680px) {
+  .mobile-brand { display:flex; align-items:center; gap:11px; padding:4px 2px 12px; }
+  .mobile-brand img { width:42px; height:42px; object-fit:contain; border-radius:10px; background:#fff; padding:2px; }
+  .mobile-brand strong { font-size:17px; color:var(--navy); letter-spacing:-.3px; }
+  .topbar { flex-wrap:nowrap !important; }
+  .topbar h2 { flex:1; }
+  .top-actions { display:none !important; }
+  .welcome { align-items:flex-start; }
+  .mobile-dashboard-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+  .mobile-dashboard-actions button { padding:9px 11px; border-radius:10px; font-size:12px; }
+  .mobile-logout { margin-top:6px; color:#ffd5d2 !important; }
+}
+@media (min-width:681px) { .mobile-logout { display:none !important; } }

@@ -47,6 +47,7 @@
         <button class="nav" data-page="medicines"><span>💊</span><span data-i18n="medicines">Medicines</span></button>
         <button class="nav" data-page="billing"><span>🧾</span><span>Billing / POS</span></button>
         <button class="nav" data-page="stock"><span>📦</span><span data-i18n="stock">Stock</span></button>
+        <button class="nav mobile-logout" id="logoutBtn" type="button"><span>🚪</span><span data-i18n="logout">Log out</span></button>
       </nav>
       <div class="side-bottom">
         <span class="online-dot"></span><span data-i18n="offlineReady">Cloud Synced</span>
@@ -54,6 +55,7 @@
     </aside>
 
     <main class="main">
+      <div class="mobile-brand"><img src="./logo-original.webp" alt="Prince Medical Store logo"><strong>Prince Medical Store</strong></div>
       <header class="topbar">
         <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
         <h2 id="pageTitle" data-i18n="dashboard">Dashboard</h2>
@@ -62,7 +64,6 @@
           <button id="darkBtn" class="ghost">🌙 Dark</button>
           <button id="langBtn" class="ghost">اردو</button>
           <span id="userPill" class="user-pill">Talha Abbas</span>
-          <button id="logoutBtn" class="secondary" data-i18n="logout">Log out</button>
         </div>
       </header>
 
@@ -72,6 +73,7 @@
           <div>
             <h3 data-i18n="welcome">Good day, Talha!</h3>
             <p data-i18n="overviewSub">Here is your store overview.</p>
+            <div class="mobile-dashboard-actions" id="mobileDashboardActions"></div>
           </div>
           <span id="today" class="date-chip"></span>
         </div>
