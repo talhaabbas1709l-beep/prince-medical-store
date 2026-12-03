@@ -320,12 +320,28 @@ function showToast(msg) {
   el.textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-function setPage(page) {
+let appPageHistory = [];
+let currentAppPage = 'dashboard';
+let restoringAppPage = false;
+function setPage(page, options = {}) {
+  if (!$(page + 'Page')) return;
+  if (!appPageHistory.length) {
+    appPageHistory = [page];
+    currentAppPage = page;
+    try { history.replaceState({ pmsPage: page }, '', location.href); } catch (_) {}
+  } else if (options.fromHistory) {
+    currentAppPage = page;
+  } else if (page !== currentAppPage) {
+    appPageHistory.push(page);
+    currentAppPage = page;
+    try { history.pushState({ pmsPage: page }, '', location.href); } catch (_) {}
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
   $(page + 'Page').classList.remove('hidden');
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.page === page));
   $('pageTitle').textContent = page === 'billing' ? 'Billing / POS' : t(page === 'stock' ? 'stock' : page);
   if (page === 'billing') renderPOS();
+  closeMobileMenu();
 }
 function render() {
   const totalUnits = medicines.reduce((s, m) => s + Number(m.qty), 0), low = medicines.filter(m => stockState(m) === 'low').length;
@@ -387,7 +403,7 @@ function closeModal() { $('medicineModal').classList.add('hidden'); }
 
 auth.onAuthStateChanged(user => {
   if (user) { currentUser = user; $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userPill').textContent = STORE_AUTHOR; setPage('dashboard'); startRealtimeSync(); }
-  else { currentUser = null; stopRealtimeSync(); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');  }
+  else { currentUser = null; appPageHistory = []; currentAppPage = 'dashboard'; stopRealtimeSync(); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');  }
 });
 
 $('loginForm').addEventListener('submit', async e => {
@@ -422,6 +438,55 @@ $('loginForm').addEventListener('submit', async e => {
   } finally {
     if (button) { button.disabled = false; button.textContent = t('signIn'); }
   }
+});
+function closeMobileMenu() {
+  const app = $('appView'), btn = $('mobileMenuBtn');
+  if (app) app.classList.remove('menu-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function toggleMobileMenu() {
+  const app = $('appView'), btn = $('mobileMenuBtn');
+  if (!app || !btn) return;
+  const opened = app.classList.toggle('menu-open');
+  btn.setAttribute('aria-expanded', String(opened));
+}
+$('mobileMenuBtn')?.addEventListener('click', toggleMobileMenu);
+$('sidebarOverlay')?.addEventListener('click', closeMobileMenu);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMobileMenu(); });
+
+// Android/browser Back and mobile edge-swipe navigation.
+window.addEventListener('popstate', event => {
+  const app = $('appView');
+  if (!app || app.classList.contains('hidden')) return;
+  if (app.classList.contains('menu-open')) { closeMobileMenu(); return; }
+  if (appPageHistory.length > 1) {
+    appPageHistory.pop();
+    const previous = appPageHistory[appPageHistory.length - 1];
+    setPage(previous, { fromHistory: true });
+  }
+});
+let edgeTouchStart = null;
+document.addEventListener('touchstart', event => {
+  if (event.touches.length !== 1) { edgeTouchStart = null; return; }
+  const touch = event.touches[0];
+  const edge = 28;
+  if (touch.clientX <= edge || touch.clientX >= window.innerWidth - edge) {
+    edgeTouchStart = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+  } else edgeTouchStart = null;
+}, { passive: true });
+document.addEventListener('touchend', event => {
+  if (!edgeTouchStart || !event.changedTouches.length) return;
+  const start = edgeTouchStart; edgeTouchStart = null;
+  const touch = event.changedTouches[0];
+  const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+  if (Date.now() - start.time > 700 || Math.abs(dx) < 85 || Math.abs(dy) > 90) return;
+  const app = $('appView');
+  if (!app || app.classList.contains('hidden')) return;
+  if (app.classList.contains('menu-open')) { closeMobileMenu(); return; }
+  if (appPageHistory.length > 1) history.back();
+}, { passive: true });
+document.querySelector('.sidebar nav')?.addEventListener('click', e => {
+  if (e.target.closest('.nav')) closeMobileMenu();
 });
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => setPage(b.dataset.page));
 $('logoutBtn').onclick = () => auth.signOut(); $('darkBtn').onclick = toggleDarkMode; $('exportBtn').onclick = exportToExcel;

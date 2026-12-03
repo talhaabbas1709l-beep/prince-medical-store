@@ -33,7 +33,8 @@
 
   <!-- Main App Screen -->
   <div id="appView" class="app hidden">
-    <aside class="sidebar">
+    <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
+    <aside class="sidebar" id="appSidebar">
       <div class="side-brand">
         <img src="./logo-original.webp" onerror="this.onerror=null;this.src='logo-original.webp';" alt="Logo" class="side-logo">
         <div>
@@ -54,6 +55,7 @@
 
     <main class="main">
       <header class="topbar">
+        <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
         <h2 id="pageTitle" data-i18n="dashboard">Dashboard</h2>
         <div class="top-actions">
           <button id="exportBtn" class="ghost">📥 Excel</button>
