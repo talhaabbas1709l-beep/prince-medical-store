@@ -235,3 +235,18 @@ tbody tr:hover { background: rgba(18, 163, 151, 0.06); }
   .mobile-logout { margin-top:6px; color:#ffd5d2 !important; }
 }
 @media (min-width:681px) { .mobile-logout { display:none !important; } }
+
+/* User dropdown and medicine barcode camera scanner */
+.user-menu-wrap{position:relative;display:inline-flex;align-items:center}
+.user-pill{cursor:pointer;border:1px solid var(--line);font:inherit}
+.user-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:120;min-width:145px;padding:6px;background:var(--panel,#fff);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.16)}
+.user-menu button{width:100%;padding:10px 12px;text-align:left;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+.user-menu button:hover{background:var(--bg)}
+.barcode-entry{display:flex;gap:8px;align-items:center}
+.barcode-entry input{flex:1;min-width:0}
+#medBarcodeVideo{width:100%;max-height:230px;object-fit:cover;background:#111;border-radius:12px;margin-top:10px}
+@media(max-width:680px){.user-menu-wrap{display:none}}
+
+/* Password recovery action */
+.forgot-password{display:block;margin:10px auto 0;border:0;background:transparent;color:#087f78;font-weight:700;text-decoration:underline;cursor:pointer;padding:7px 10px}
+.forgot-password:hover{opacity:.8}

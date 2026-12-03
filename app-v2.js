@@ -36,7 +36,7 @@
   reportsPage.innerHTML=card('Business Reports',`<div class="toolbar"><label>Period</label><select id="reportPeriod"><option value="today">Today</option><option value="month">This month</option><option value="all">All loaded sales</option></select><button id="refreshReports" class="primary">Refresh</button></div><div class="stats compact"><div class="stat"><span>Sales</span><strong id="rSales">Rs. 0</strong></div><div class="stat"><span>Cost of Goods</span><strong id="rCost">Rs. 0</strong></div><div class="stat"><span>Gross Profit</span><strong id="rProfit">Rs. 0</strong></div></div><p class="form-note">Profit is calculated only for sales that contain saved item cost snapshots. Older sales without cost data are excluded from cost/profit totals.</p><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Date</th><th>Sales</th><th>Cost</th><th>Gross Profit</th></tr></thead><tbody id="reportRows"></tbody></table></div>`);
 
   const staffPage=addPage('staff','Staff Accounts','🔐');
-  staffPage.innerHTML=card('Create Staff Login (Owner only)',`<form id="staffForm" class="form-grid"><div class="field">${field('Staff name','staffName')}</div><div class="field">${field('Staff email','staffEmail','email')}</div><div class="field">${field('Temporary password (min 6 chars)','staffPassword','password','minlength="6"')}</div><div class="field"> <label>Role</label><select id="staffRole"><option value="staff">Staff</option><option value="cashier">Cashier</option></select></div><div class="field wide">${btn('createStaff','Create staff account')}</div></form><p class="form-note">Staff accounts are created in Firebase Authentication. Give credentials privately and ask staff to change their password after first login.</p>`)+card('Staff List','<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>UID</th></tr></thead><tbody id="staffRows"></tbody></table></div>');
+  staffPage.innerHTML=card('Create Staff Login (Owner only)',`<form id="staffForm" class="form-grid"><div class="field">${field('Staff name','staffName')}</div><div class="field">${field('Staff email','staffEmail','email')}</div><div class="field">${field('Temporary password (min 6 chars)','staffPassword','password','minlength="6"')}</div><div class="field"> <label>Role</label><select id="staffRole"><option value="staff">Staff</option><option value="cashier">Cashier</option></select></div><div class="field wide">${btn('createStaff','Create staff account')}</div></form><p class="form-note">Staff accounts are created in Firebase Authentication. Give credentials privately and ask staff to change their password after first login.</p>`)+card('Staff List','<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>UID</th><th>Recovery</th></tr></thead><tbody id="staffRows"></tbody></table></div>');
 
   const barcodePage=addPage('barcode','Barcode Scanner','▦');
   barcodePage.innerHTML=card('Scan Medicine Barcode',`<div class="toolbar"><button id="startScan" class="primary">Start camera</button><button id="stopScan" class="secondary">Stop</button></div><video id="barcodeVideo" playsinline style="width:100%;max-height:320px;background:#111;border-radius:12px" hidden></video><p id="scanResult" class="empty">Use camera scan or type barcode in the medicine / POS search box.</p><div class="toolbar"><input id="manualBarcode" placeholder="Enter barcode"/><button id="findBarcode" class="primary">Find</button></div>`);
@@ -72,7 +72,8 @@
     $('rSales').textContent=money2(total);$('rCost').textContent=money2(cost);$('rProfit').textContent=money2(profit);
     $('reportRows').innerHTML=list.slice(0,200).map(s=>{const c=getCost(s);return `<tr><td>${esc2(s.invoice)}</td><td>${new Date(s.createdAt).toLocaleDateString()}</td><td>${money2(s.total)}</td><td>${c===null?'—':money2(c)}</td><td>${c===null?'—':money2(Number(s.total||0)-c)}</td></tr>`;}).join('');
   }
-  function renderStaff(){if($('staffRows'))$('staffRows').innerHTML=profiles.map(p=>`<tr><td>${esc2(p.name)}</td><td>${esc2(p.email)}</td><td>${esc2(p.role)}</td><td>${esc2(p.id)}</td></tr>`).join('');}
+  function renderStaff(){if($('staffRows'))$('staffRows').innerHTML=profiles.filter(p=>p.role!=='owner').map(p=>`<tr><td>${esc2(p.name)}</td><td>${esc2(p.email)}</td><td>${esc2(p.role)}</td><td>${esc2(p.id)}</td><td><button class="tiny" data-resetstaff="${esc2(p.email)}">Send reset link</button></td></tr>`).join('')||'<tr><td colspan="5">No staff accounts yet.</td></tr>';}
+  $('staffRows')?.addEventListener('click',async e=>{const email=e.target.closest('[data-resetstaff]')?.dataset.resetstaff;if(!email)return;if(!confirm('Send a password reset link to '+email+'?'))return;try{await auth.sendPasswordResetEmail(email);showToast('Password reset link sent to '+email);}catch(err){console.error(err);showToast('Could not send reset link. Check staff email and Firebase settings.');}});
   async function cloudBackupDaily(){
     if(!currentUser||role()!=='owner')return;
     const day=new Date().toISOString().slice(0,10);if(localStorage.getItem('pms_cloud_backup_day')===day)return;
@@ -99,24 +100,6 @@
     let stream=null,scanTimer=null;
     $('startScan').onclick=async()=>{if(!('BarcodeDetector'in window)){showToast('Barcode camera scanning is not supported in this browser. Use manual barcode entry.');return;}try{const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','qr_code']});stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const video=$('barcodeVideo');video.srcObject=stream;video.hidden=false;await video.play();const tick=async()=>{if(!stream)return;try{const codes=await detector.detect(video);if(codes.length){const value=codes[0].rawValue;$('manualBarcode').value=value;$('scanResult').textContent='Scanned: '+value;$('findBarcode').click();$('stopScan').click();return;}}catch(e){}scanTimer=setTimeout(tick,300);};tick();}catch(err){showToast('Camera permission denied or camera unavailable');}};
     $('stopScan').onclick=()=>{if(scanTimer)clearTimeout(scanTimer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('barcodeVideo').hidden=true;};
-    // Add/Edit Medicine form scanner: uses the same browser camera barcode API as the Barcode menu.
-    let medicineStream=null, medicineScanTimer=null, medicineScanActive=false;
-    const stopMedicineScan=()=>{medicineScanActive=false;if(medicineScanTimer)clearTimeout(medicineScanTimer);medicineScanTimer=null;if(medicineStream){medicineStream.getTracks().forEach(t=>t.stop());medicineStream=null;}const video=$('medBarcodeVideo');if(video){video.pause();video.srcObject=null;video.hidden=true;}const panel=$('medicineScanPanel');if(panel)panel.classList.add('hidden');};
-    $('scanMedicineBarcode').onclick=async()=>{
-      if(!window.isSecureContext){showToast('Camera scan ke liye app HTTPS par kholain.');return;}
-      if(!navigator.mediaDevices?.getUserMedia){showToast('Is browser mein camera access available nahi.');return;}
-      if(!('BarcodeDetector'in window)){showToast('Is browser mein camera barcode scan supported nahi. Menu scanner ki tarah manual barcode input use karein.');return;}
-      try{
-        const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf']});
-        const panel=$('medicineScanPanel'),video=$('medBarcodeVideo'),status=$('medBarcodeScanStatus');panel.classList.remove('hidden');status.textContent='Camera khul raha hai…';
-        medicineStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-        video.srcObject=medicineStream;video.hidden=false;await video.play();medicineScanActive=true;status.textContent='Barcode ko camera ke samne rakhein…';
-        const scan=async()=>{if(!medicineScanActive||!medicineStream)return;try{const found=await detector.detect(video);if(found.length){$('medBarcode').value=found[0].rawValue;$('medBarcode').dispatchEvent(new Event('input',{bubbles:true}));status.textContent='Barcode mil gaya: '+found[0].rawValue;stopMedicineScan();showToast('Barcode field mein add ho gaya');return;}}catch(err){console.warn('Medicine barcode scan:',err);}medicineScanTimer=setTimeout(scan,250);};scan();
-      }catch(err){console.error(err);stopMedicineScan();showToast('Camera permission dein ya browser camera check karein.');}
-    };
-    $('stopMedicineBarcodeScan').onclick=stopMedicineScan;
-    $('closeModal').addEventListener('click',stopMedicineScan);$('cancelModal').addEventListener('click',stopMedicineScan);
-    $('medicineForm').addEventListener('submit',stopMedicineScan);
     $('completeSale').onclick=window.completeCheckout;
     $('staffForm').onsubmit=async e=>{e.preventDefault();if(role()!=='owner')return showToast('Owner permission required');const name=$('staffName').value.trim(),email=$('staffEmail').value.trim(),password=$('staffPassword').value,staffRole=$('staffRole').value;if(password.length<6)return showToast('Password must be at least 6 characters');let secondary;try{secondary=firebase.apps.find(a=>a.name==='PMS_STAFF')||firebase.initializeApp(firebaseConfig,'PMS_STAFF');const cred=await secondary.auth().createUserWithEmailAndPassword(email,password);await db.collection('users').doc(cred.user.uid).set({name,email,role:staffRole,createdAt:new Date().toISOString(),createdBy:currentUser.uid});await secondary.auth().signOut();e.target.reset();showToast('Staff account created');}catch(err){console.error(err);showToast(err.message||'Could not create staff account');}};
   }
@@ -163,7 +146,10 @@
       const ref=db.collection('users').doc(currentUser.uid);const snap=await ref.get();
       if(snap.exists)profile={id:snap.id,...snap.data()};
       else {profile={id:currentUser.uid,name:currentUser.email,email:currentUser.email,role:'unassigned'};}
-      $('userPill').textContent=(profile.name||profile.email)+' · '+profile.role; window.pmsProfile=profile; const greeting=document.querySelector('[data-i18n="welcome"]'); if(greeting) greeting.textContent='Good day, '+(profile.name||profile.email||'User')+'!';
+      $('userPill').textContent=(profile.name||profile.email)+' · '+profile.role;
+      window.refreshProfileGreeting=()=>{const greeting=$('welcomeGreeting');if(!greeting)return;const person=profile?.name||profile?.email||'User';greeting.textContent=(lang==='ur'?'خوش آمدید، ':'Good day, ')+person+'!';};
+      window.refreshProfileGreeting();
+      const savedPage=localStorage.getItem('pms_last_page'); if(savedPage && $(savedPage+'Page')) window.setPage(savedPage);
       listen('purchases',x=>purchases=x);listen('customers',x=>customers=x);listen('suppliers',x=>suppliers=x);if(profile.role==='owner')listen('users',x=>profiles=x);else profiles=[];
       bindForms();setTimeout(autoBackup,1200);setInterval(autoBackup,5*60*1000);setTimeout(cloudBackupDaily,5000);
       if(profile.role==='unassigned')showToast('Owner profile setup required in Firestore users collection.');

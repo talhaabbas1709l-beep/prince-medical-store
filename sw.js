@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prince-medical-store-v5';
+const CACHE_NAME = 'prince-medical-store-v7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -24,7 +24,7 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   const url = new URL(req.url);
-  const isAppFile = /\\.(html|js|css|json)$/.test(url.pathname);
+  const isAppFile = /\.(html|js|css|json)$/.test(url.pathname);
   if (isAppFile) {
     event.respondWith(fetch(req).then(response => {
       if (response && response.ok) caches.open(CACHE_NAME).then(cache => cache.put(req, response.clone()));

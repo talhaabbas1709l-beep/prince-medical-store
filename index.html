@@ -25,6 +25,7 @@
         <label data-i18n="password">Password</label>
         <input id="password" type="password" placeholder="••••••••" required>
         <button type="submit" class="primary full" data-i18n="signIn">Sign in</button>
+        <button type="button" id="forgotPasswordBtn" class="forgot-password">Forgot Password?</button>
       </form>
       <p id="loginStatus" class="hint" role="status" aria-live="polite"></p>
       <p class="hint">Authorized Access Only · Ph # 0326-1530170</p>
@@ -63,8 +64,7 @@
           <button id="exportBtn" class="ghost">📥 Excel</button>
           <button id="darkBtn" class="ghost">🌙 Dark</button>
           <button id="langBtn" class="ghost">اردو</button>
-          <span id="userPill" class="user-pill">Talha Abbas</span>
-          <button id="logoutBtnDesktop" class="secondary" type="button" data-i18n="logout">Log out</button>
+          <div class="user-menu-wrap"><button id="userPill" class="user-pill" type="button" aria-expanded="false">Talha Abbas ▾</button><div id="userMenu" class="user-menu hidden"><button id="topLogoutBtn" type="button">🚪 Log out</button></div></div>
         </div>
       </header>
 
@@ -72,7 +72,7 @@
       <section id="dashboardPage" class="page">
         <div class="welcome">
           <div>
-            <h3 data-i18n="welcome">Good day, Talha!</h3>
+            <h3 id="welcomeGreeting" data-i18n="welcome">Good day, Talha!</h3>
             <p data-i18n="overviewSub">Here is your store overview.</p>
             <div class="mobile-dashboard-actions" id="mobileDashboardActions"></div>
           </div>
@@ -280,7 +280,7 @@
           <div class="field"><label data-i18n="minimumStock">Low stock threshold (Tabs)</label><input id="medMin" type="number" value="10"></div>
           <div class="field"><label data-i18n="expiryDate">Expiry date</label><input id="medExpiry" type="date"></div>
           <div class="field"><label data-i18n="batchNumber">Batch number</label><input id="medBatch"></div>
-          <div class="field wide"><label data-i18n="barcode">Barcode</label><div class="toolbar" style="gap:8px;align-items:center"><input id="medBarcode" style="flex:1;min-width:150px" autocomplete="off" placeholder="Scan or type barcode"><button type="button" id="scanMedicineBarcode" class="secondary">📷 Scan barcode</button></div><div id="medicineScanPanel" class="hidden" style="margin-top:10px;padding:10px;border:1px solid var(--border,#ddd);border-radius:12px"><video id="medBarcodeVideo" playsinline style="width:100%;max-height:230px;background:#111;border-radius:10px" hidden></video><p id="medBarcodeScanStatus" class="form-note">Camera scanner ready.</p><button type="button" id="stopMedicineBarcodeScan" class="secondary">Stop camera</button></div></div>
+          <div class="field wide"><label data-i18n="barcode">Barcode</label><div class="barcode-entry"><input id="medBarcode" autocomplete="off" placeholder="Scan or enter barcode"><button type="button" id="scanMedBarcode" class="secondary">📷 Scan</button></div><video id="medBarcodeVideo" playsinline hidden></video><div class="barcode-entry"><button type="button" id="stopMedBarcode" class="secondary" hidden>Stop scanner</button></div><p id="medScanStatus" class="form-note"></p></div>
         </div>
         <p class="form-note" data-i18n="batchNote">Tip: Enter full box price and total single tablets available; POS will automatically calculate per-tablet price.</p>
         <div class="modal-actions">

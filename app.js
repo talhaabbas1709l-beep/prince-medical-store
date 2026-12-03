@@ -262,30 +262,54 @@ function amountInWords(num) {
 }
 
 function printSale(s) {
-  const w = window.open('', '_blank', 'width=380,height=720');
+  const w = window.open('', '_blank', 'width=520,height=820');
   if (!w) { showToast('Allow pop-ups to print receipt.'); return; }
   const dt = new Date(s.createdAt);
   const dateStr = dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const timeStr = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).replace(' ', '');
+  const timeStr = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   const totalItems = s.items.reduce((sum, x) => sum + Number(x.qty), 0);
-
+  const logoUrl = new URL('./logo-original.webp', window.location.href).href;
   const doc = w.document;
   doc.open();
-  doc.write('<title>' + s.invoice + '</title>');
-  doc.write('<style>@page{margin:4mm;size:80mm auto}body{font-family:Arial,sans-serif;width:300px;margin:0 auto;padding:8px;color:#000;font-size:11px}.header{text-align:center;margin-bottom:6px}.header h1{font-size:19px;font-weight:900;margin:0 0 3px}.header p{margin:1px 0;font-size:11px;font-weight:600}.meta-box{border:1.5px solid #000;padding:4px 6px;margin:6px 0;font-size:10.5px;font-weight:600}.meta-row{display:flex;justify-content:space-between;margin-bottom:2px}.meta-row:last-child{margin-bottom:0}table.items{width:100%;border-collapse:collapse;margin-top:4px}table.items th{border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:4px 2px;font-size:10.5px;text-align:left}table.items th.num,table.items td.num{text-align:right}table.items td{padding:3px 2px;font-size:10px;border-bottom:0.5px dotted #888}table.items td.desc{font-weight:600;max-width:135px;word-wrap:break-word}.summary-grid{display:flex;justify-content:space-between;margin-top:6px;border-top:1.5px solid #000;padding-top:4px}.left-col{width:42%;display:flex;flex-direction:column;justify-content:space-between;text-align:center}.items-box{border:1px solid #000;padding:3px 5px;display:flex;justify-content:space-between;font-weight:800;font-size:11px}.thanks{font-weight:900;font-size:10.5px;line-height:1.3;margin-top:8px}.right-col{width:56%;border:1.5px solid #000}.tot-row{display:flex;justify-content:space-between;padding:3px 5px;border-bottom:1px solid #000;font-size:10.5px;font-weight:600}.tot-row:last-child{border-bottom:0}.tot-row.grand{font-weight:900;font-size:12px;background:#f2f2f2}.words{text-align:center;font-size:9.5px;font-weight:800;margin:7px 0 4px;text-transform:uppercase}.footer{text-align:center;font-size:9px;border-top:1px solid #000;padding-top:4px;margin-top:6px;font-weight:700}</style>');
-  doc.write('<div class="header"><h1>' + STORE_NAME + '</h1><p>Prop: ' + STORE_AUTHOR + '</p><p>Ph # ' + STORE_PHONE + '</p></div>');
-  doc.write('<div class="meta-box"><div class="meta-row"><span>' + dateStr + '</span><span>' + timeStr + '</span><span>Cashier: ' + esc(s.cashier || s.cashierName || STORE_AUTHOR) + '</span></div><div class="meta-row"><span>Inv: ' + esc(s.invoice) + '</span><span>Customer: ' + esc(s.customer || 'Walk-in') + '</span></div></div>');
-  doc.write('<table class="items"><thead><tr><th>Description</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>');
-  s.items.forEach(x => {
-    doc.write('<tr><td class="desc">' + esc(x.name) + '</td><td class="num">' + Number(x.price).toFixed(2) + '</td><td class="num">' + Number(x.qty) + '</td><td class="num">' + (Number(x.price) * Number(x.qty)).toFixed(2) + '</td></tr>');
-  });
-  doc.write('</tbody></table>');
-  doc.write('<div class="summary-grid"><div class="left-col"><div class="items-box"><span>Items</span><span>' + totalItems + '</span></div><div class="thanks">THANK YOU FOR<br>YOUR KIND VISIT</div></div>');
-  doc.write('<div class="right-col"><div class="tot-row"><span>Sub Total</span><span>' + Number(s.subtotal).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row"><span>Discount</span><span>' + Number(s.discount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row grand"><span>Grand Total</span><span>' + Number(s.total).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row"><span>Payment CASH</span><span>' + Number(s.paid).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div><div class="tot-row"><span>Change</span><span>' + Number(s.change).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div></div></div>');
-  doc.write('<div class="words">RUPEES ' + amountInWords(s.total) + '</div><div class="footer">Software By ' + STORE_AUTHOR + ' · ' + STORE_PHONE + '</div>');
+  doc.write('<title>' + esc(s.invoice) + '</title>');
+  doc.write(`<style>
+    @page{size:80mm auto;margin:2mm}
+    *{box-sizing:border-box}
+    body{font-family:Arial,sans-serif;width:100%;max-width:300px;margin:0 auto;padding:5px;color:#102f55;background:#fff;font-size:11px}
+    .receipt{position:relative;border:2px solid #103a79;outline:1px solid #13834b;outline-offset:-6px;padding:13px 10px 11px;border-radius:3px;background:#fff}
+    .receipt:before,.receipt:after{content:"";position:absolute;left:7px;right:7px;height:9px;border-top:1px solid #13834b;border-bottom:1px solid #103a79}
+    .receipt:before{top:7px}.receipt:after{bottom:7px}
+    .corner{position:absolute;width:19px;height:19px;border:2px solid #103a79;border-radius:0 12px 0 12px}
+    .tl{top:2px;left:2px;border-right:0;border-bottom:0}.tr{top:2px;right:2px;transform:scaleX(-1);border-right:0;border-bottom:0}
+    .bl{bottom:2px;left:2px;transform:scaleY(-1);border-right:0;border-bottom:0}.br{bottom:2px;right:2px;transform:scale(-1);border-right:0;border-bottom:0}
+    .header{text-align:center;padding:12px 4px 8px;border-bottom:2px solid #103a79;margin-bottom:7px}
+    .logo{display:block;width:148px;height:148px;object-fit:contain;margin:0 auto 3px}
+    .store-name{font-size:17px;font-weight:900;letter-spacing:.15px;margin:0;color:#103a79}
+    .phone{font-size:11px;font-weight:800;margin:3px 0 0;color:#13834b}
+    .meta{font-size:10px;font-weight:700;line-height:1.65;margin:7px 0 8px;border-bottom:1px solid #103a79;padding-bottom:7px}
+    .meta-line{display:flex;justify-content:space-between;gap:5px}.meta-line span:last-child{text-align:right}
+    table.items{width:100%;border-collapse:collapse;margin-top:5px;color:#111}table.items th{background:#103a79;color:#fff;padding:6px 3px;font-size:9px;text-align:left}
+    table.items th.num,table.items td.num{text-align:right}table.items td{padding:6px 3px;font-size:9px;border-bottom:1px solid #cbd5e1;vertical-align:top}
+    table.items td.desc{font-weight:700;max-width:112px;overflow-wrap:anywhere}
+    .summary{margin-top:8px;border-top:1px solid #103a79;padding-top:5px}.tot-row{display:flex;justify-content:space-between;padding:3px 2px;font-size:10px;font-weight:700}
+    .tot-row.grand{margin-top:4px;background:#103a79;color:#fff;border-radius:5px;padding:8px 7px;font-size:12px;font-weight:900}
+    .words{text-align:center;font-size:9px;font-weight:800;margin:8px 0 5px;text-transform:uppercase;line-height:1.4}
+    .cashier{text-align:center;font-size:9px;margin:7px 0 4px;color:#344b68;font-weight:700}
+    .thanks{text-align:center;border-top:1px solid #13834b;padding-top:8px;margin-top:7px;font-size:16px;font-weight:900;color:#103a79;font-family:Georgia,serif;font-style:italic}
+    .thanks small{display:block;font-size:10px;margin-top:2px;font-style:normal;letter-spacing:1px;color:#13834b}
+    .footer{text-align:center;font-size:9px;padding-top:8px;margin-top:7px;font-weight:800;color:#fff;background:#103a79;border-radius:5px;padding:8px 4px}
+    @media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+  </style>`);
+  doc.write('<div class="receipt"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>');
+  doc.write('<div class="header"><img class="logo" src="' + logoUrl + '" alt="Prince Medical Store"><p class="store-name">' + STORE_NAME + '</p><p class="phone">☎ ' + STORE_PHONE + '</p></div>');
+  doc.write('<div class="meta"><div class="meta-line"><span>Bill No: ' + esc(s.invoice) + '</span><span>' + dateStr + '</span></div><div class="meta-line"><span>Customer: ' + esc(s.customer || 'Walk-in Customer') + '</span><span>' + timeStr + '</span></div></div>');
+  doc.write('<table class="items"><thead><tr><th># / Medicine</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Total</th></tr></thead><tbody>');
+  s.items.forEach((x, i) => { doc.write('<tr><td class="desc">' + (i+1) + '. ' + esc(x.name) + '</td><td class="num">' + Number(x.price).toFixed(2) + '</td><td class="num">' + Number(x.qty) + '</td><td class="num">' + (Number(x.price) * Number(x.qty)).toFixed(2) + '</td></tr>'); });
+  doc.write('</tbody></table><div class="summary"><div class="tot-row"><span>Total Items</span><span>' + totalItems + '</span></div><div class="tot-row"><span>Sub Total</span><span>' + Number(s.subtotal).toFixed(2) + '</span></div><div class="tot-row"><span>Discount</span><span>' + Number(s.discount).toFixed(2) + '</span></div><div class="tot-row grand"><span>Grand Total</span><span>Rs. ' + Number(s.total).toFixed(2) + '</span></div><div class="tot-row"><span>Paid</span><span>' + Number(s.paid).toFixed(2) + '</span></div><div class="tot-row"><span>Change</span><span>' + Number(s.change).toFixed(2) + '</span></div></div>');
+  doc.write('<div class="words">RUPEES ' + amountInWords(s.total) + '</div><div class="cashier">Served by: ' + esc(s.cashier || s.cashierName || STORE_AUTHOR) + '</div><div class="thanks">Thank You!<small>VISIT AGAIN</small></div><div class="footer">' + STORE_NAME + ' &nbsp; | &nbsp; ☎ ' + STORE_PHONE + '</div></div>');
   doc.close();
   w.focus();
-  setTimeout(() => w.print(), 300);
+  setTimeout(() => w.print(), 650);
 }
 function money(n) { return 'Rs. ' + Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 }); }
 function dateLabel(d) { if (!d) return '—'; return new Date(d + 'T00:00:00').toLocaleDateString('en-GB'); }
@@ -311,6 +335,7 @@ function applyLanguage() {
   document.querySelectorAll('[data-i18n]').forEach(el => { let k = el.dataset.i18n; if (translations[lang][k]) el.textContent = t(k); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => el.placeholder = t(el.dataset.i18nPlaceholder));
   $('langBtn').textContent = lang === 'en' ? 'اردو' : 'English';
+  window.refreshProfileGreeting?.();
   render();
 }
 
@@ -325,6 +350,7 @@ let currentAppPage = 'dashboard';
 let restoringAppPage = false;
 function setPage(page, options = {}) {
   if (!$(page + 'Page')) return;
+  try { localStorage.setItem('pms_last_page', page); } catch (_) {}
   if (!appPageHistory.length) {
     appPageHistory = [page];
     currentAppPage = page;
@@ -402,8 +428,8 @@ function openModal(m = null) { $('medicineForm').reset(); $('medicineId').value 
 function closeModal() { $('medicineModal').classList.add('hidden'); }
 
 auth.onAuthStateChanged(user => {
-  if (user) { currentUser = user; $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userPill').textContent = STORE_AUTHOR; setPage('dashboard'); startRealtimeSync(); }
-  else { currentUser = null; appPageHistory = []; currentAppPage = 'dashboard'; stopRealtimeSync(); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');  }
+  if (user) { currentUser = user; $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userPill').textContent = user.displayName || user.email || STORE_AUTHOR; const savedPage = localStorage.getItem('pms_last_page') || 'dashboard'; setPage($(savedPage + 'Page') ? savedPage : 'dashboard'); startRealtimeSync(); }
+  else { currentUser = null; appPageHistory = []; currentAppPage = 'dashboard'; try { localStorage.removeItem('pms_last_page'); } catch (_) {} stopRealtimeSync(); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');  }
 });
 
 $('loginForm').addEventListener('submit', async e => {
@@ -439,6 +465,21 @@ $('loginForm').addEventListener('submit', async e => {
     if (button) { button.disabled = false; button.textContent = t('signIn'); }
   }
 });
+$('forgotPasswordBtn')?.addEventListener('click', async () => {
+  const email = $('username')?.value.trim();
+  const status = $('loginStatus');
+  if (!email) { if (status) status.textContent = 'Pehle apna registered email likhein, phir Forgot Password dabayein.'; showToast('Enter your registered email first.'); return; }
+  try {
+    await auth.sendPasswordResetEmail(email);
+    if (status) status.textContent = 'Password reset link email par bhej diya gaya hai. Inbox aur Spam check karein.';
+    showToast('Password reset email sent.');
+  } catch (err) {
+    console.error('Password reset error:', err);
+    const msg = err.code === 'auth/user-not-found' ? 'Is email ka account nahi mila.' : err.code === 'auth/invalid-email' ? 'Email address sahi nahi hai.' : 'Reset email nahi bheji ja saki. Internet aur email check karein.';
+    if (status) status.textContent = msg; showToast(msg);
+  }
+});
+
 function closeMobileMenu() {
   const app = $('appView'), btn = $('mobileMenuBtn');
   if (app) app.classList.remove('menu-open');
@@ -454,9 +495,13 @@ function toggleMobileMenu() {
 (function setupMobileDashboardHeader(){
   const actions = document.querySelector('.top-actions');
   const target = $('mobileDashboardActions');
-  if (actions && target) {
-    ['exportBtn','darkBtn','langBtn'].forEach(id => { const el = $(id); if (el) target.appendChild(el); });
-  }
+  if (!actions || !target) return;
+  const moveControls = () => {
+    const destination = window.matchMedia('(max-width: 680px)').matches ? target : actions;
+    ['exportBtn','darkBtn','langBtn'].forEach(id => { const el = $(id); if (el && el.parentElement !== destination) destination.appendChild(el); });
+  };
+  moveControls();
+  window.addEventListener('resize', moveControls);
 })();
 $('mobileMenuBtn')?.addEventListener('click', toggleMobileMenu);
 $('sidebarOverlay')?.addEventListener('click', closeMobileMenu);
@@ -497,10 +542,25 @@ document.querySelector('.sidebar nav')?.addEventListener('click', e => {
   if (e.target.closest('.nav')) closeMobileMenu();
 });
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => setPage(b.dataset.page));
-$('logoutBtn').onclick = () => auth.signOut(); $('logoutBtnDesktop')?.addEventListener('click', () => auth.signOut()); $('darkBtn').onclick = toggleDarkMode; $('exportBtn').onclick = exportToExcel;
+const performLogout = async () => { try { localStorage.removeItem('pms_last_page'); } catch (_) {} await auth.signOut(); };
+$('logoutBtn').onclick = performLogout; $('topLogoutBtn')?.addEventListener('click', performLogout); $('darkBtn').onclick = toggleDarkMode; $('exportBtn').onclick = exportToExcel;
+$('userPill')?.addEventListener('click', () => { const menu=$('userMenu'); if(menu){menu.classList.toggle('hidden'); $('userPill').setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));} });
+document.addEventListener('click', e => { if(!e.target.closest('.user-menu-wrap')) { $('userMenu')?.classList.add('hidden'); $('userPill')?.setAttribute('aria-expanded','false'); } });
 $('langBtn').onclick = () => { lang = lang === 'en' ? 'ur' : 'en'; applyLanguage(); };
 $('addMedicineBtn').onclick = () => openModal(); $('addFromDash').onclick = () => { setPage('medicines'); openModal(); };
 $('closeModal').onclick = closeModal; $('cancelModal').onclick = closeModal;
+
+let medScanStream = null, medScanTimer = null;
+function stopMedicineScanner(){ if(medScanTimer) clearTimeout(medScanTimer); medScanTimer=null; if(medScanStream){medScanStream.getTracks().forEach(t=>t.stop());medScanStream=null;} const v=$('medBarcodeVideo'); if(v){v.pause();v.srcObject=null;v.hidden=true;} if($('stopMedBarcode'))$('stopMedBarcode').hidden=true; }
+$('scanMedBarcode')?.addEventListener('click', async () => {
+  const status=$('medScanStatus');
+  if(!('BarcodeDetector' in window)){ if(status)status.textContent='Camera scanner is not supported in this browser. Please use a USB/Bluetooth barcode scanner or type the barcode.'; return; }
+  try{ const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf']}); medScanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); const video=$('medBarcodeVideo'); video.srcObject=medScanStream; video.hidden=false; await video.play(); $('stopMedBarcode').hidden=false; if(status)status.textContent='Barcode ko camera ke samne rakhein…';
+    const scan=async()=>{ if(!medScanStream)return; try{const codes=await detector.detect(video); if(codes.length){$('medBarcode').value=codes[0].rawValue; if(status)status.textContent='Barcode scan ho gaya. Ab baqi details bhar kar Save karein.'; stopMedicineScanner(); return;}}catch(err){} medScanTimer=setTimeout(scan,250); }; scan();
+  }catch(err){stopMedicineScanner(); if(status)status.textContent='Camera permission dein ya camera check karein.';}
+});
+$('stopMedBarcode')?.addEventListener('click', stopMedicineScanner);
+$('closeModal')?.addEventListener('click', stopMedicineScanner); $('cancelModal')?.addEventListener('click', stopMedicineScanner);
 
 $('medicineForm').onsubmit = async e => {
   e.preventDefault();
