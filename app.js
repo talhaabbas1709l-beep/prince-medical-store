@@ -275,28 +275,28 @@ function printSale(s) {
   doc.write(`<style>
     @page{size:80mm auto;margin:2mm}
     *{box-sizing:border-box}
-    body{font-family:Arial,sans-serif;width:100%;max-width:300px;margin:0 auto;padding:5px;color:#102f55;background:#fff;font-size:11px}
-    .receipt{position:relative;border:2px solid #103a79;outline:1px solid #13834b;outline-offset:-6px;padding:13px 10px 11px;border-radius:3px;background:#fff}
+    body{font-family:Arial,sans-serif;width:100%;max-width:280px;margin:0 auto;padding:3px;color:#102f55;background:#fff;font-size:10px}
+    .receipt{position:relative;border:2px solid #103a79;outline:1px solid #13834b;outline-offset:-6px;padding:10px 8px 9px;border-radius:3px;background:#fff}
     .receipt:before,.receipt:after{content:"";position:absolute;left:7px;right:7px;height:9px;border-top:1px solid #13834b;border-bottom:1px solid #103a79}
     .receipt:before{top:7px}.receipt:after{bottom:7px}
     .corner{position:absolute;width:19px;height:19px;border:2px solid #103a79;border-radius:0 12px 0 12px}
     .tl{top:2px;left:2px;border-right:0;border-bottom:0}.tr{top:2px;right:2px;transform:scaleX(-1);border-right:0;border-bottom:0}
     .bl{bottom:2px;left:2px;transform:scaleY(-1);border-right:0;border-bottom:0}.br{bottom:2px;right:2px;transform:scale(-1);border-right:0;border-bottom:0}
-    .header{text-align:center;padding:12px 4px 8px;border-bottom:2px solid #103a79;margin-bottom:7px}
-    .logo{display:block;width:148px;height:148px;object-fit:contain;margin:0 auto 3px}
-    .store-name{font-size:17px;font-weight:900;letter-spacing:.15px;margin:0;color:#103a79}
+    .header{text-align:center;padding:9px 4px 6px;border-bottom:2px solid #103a79;margin-bottom:6px}
+    .logo{display:block;width:112px;height:112px;object-fit:contain;margin:0 auto 2px}
+    .store-name{font-size:15px;font-weight:900;letter-spacing:.15px;margin:0;color:#103a79}
     .phone{font-size:11px;font-weight:800;margin:3px 0 0;color:#13834b}
     .meta{font-size:10px;font-weight:700;line-height:1.65;margin:7px 0 8px;border-bottom:1px solid #103a79;padding-bottom:7px}
     .meta-line{display:flex;justify-content:space-between;gap:5px}.meta-line span:last-child{text-align:right}
-    table.items{width:100%;border-collapse:collapse;margin-top:5px;color:#111}table.items th{background:#103a79;color:#fff;padding:6px 3px;font-size:9px;text-align:left}
-    table.items th.num,table.items td.num{text-align:right}table.items td{padding:6px 3px;font-size:9px;border-bottom:1px solid #cbd5e1;vertical-align:top}
+    table.items{width:100%;border-collapse:collapse;margin-top:5px;color:#111}table.items th{background:#103a79;color:#fff;padding:4px 2px;font-size:8px;text-align:left}
+    table.items th.num,table.items td.num{text-align:right}table.items td{padding:4px 2px;font-size:8px;border-bottom:1px solid #cbd5e1;vertical-align:top}
     table.items td.desc{font-weight:700;max-width:112px;overflow-wrap:anywhere}
     .summary{margin-top:8px;border-top:1px solid #103a79;padding-top:5px}.tot-row{display:flex;justify-content:space-between;padding:3px 2px;font-size:10px;font-weight:700}
-    .tot-row.grand{margin-top:4px;background:#103a79;color:#fff;border-radius:5px;padding:8px 7px;font-size:12px;font-weight:900}
+    .tot-row.grand{margin-top:4px;background:#103a79;color:#fff;border-radius:5px;padding:6px 6px;font-size:11px;font-weight:900}
     .words{text-align:center;font-size:9px;font-weight:800;margin:8px 0 5px;text-transform:uppercase;line-height:1.4}
     .cashier{text-align:center;font-size:9px;margin:7px 0 4px;color:#344b68;font-weight:700}
-    .thanks{text-align:center;border-top:1px solid #13834b;padding-top:8px;margin-top:7px;font-size:16px;font-weight:900;color:#103a79;font-family:Georgia,serif;font-style:italic}
-    .thanks small{display:block;font-size:10px;margin-top:2px;font-style:normal;letter-spacing:1px;color:#13834b}
+    .thanks{text-align:center;border-top:1px solid #13834b;padding-top:6px;margin-top:6px;font-size:12px;font-weight:900;color:#103a79;font-family:Georgia,serif;font-style:italic;white-space:nowrap}
+    .thanks .visit{font-size:10px;font-weight:700;font-style:normal;color:#13834b;letter-spacing:0}
     .footer{text-align:center;font-size:9px;padding-top:8px;margin-top:7px;font-weight:800;color:#fff;background:#103a79;border-radius:5px;padding:8px 4px}
     @media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
   </style>`);
@@ -306,7 +306,8 @@ function printSale(s) {
   doc.write('<table class="items"><thead><tr><th># / Medicine</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Total</th></tr></thead><tbody>');
   s.items.forEach((x, i) => { doc.write('<tr><td class="desc">' + (i+1) + '. ' + esc(x.name) + '</td><td class="num">' + Number(x.price).toFixed(2) + '</td><td class="num">' + Number(x.qty) + '</td><td class="num">' + (Number(x.price) * Number(x.qty)).toFixed(2) + '</td></tr>'); });
   doc.write('</tbody></table><div class="summary"><div class="tot-row"><span>Total Items</span><span>' + totalItems + '</span></div><div class="tot-row"><span>Sub Total</span><span>' + Number(s.subtotal).toFixed(2) + '</span></div><div class="tot-row"><span>Discount</span><span>' + Number(s.discount).toFixed(2) + '</span></div><div class="tot-row grand"><span>Grand Total</span><span>Rs. ' + Number(s.total).toFixed(2) + '</span></div><div class="tot-row"><span>Paid</span><span>' + Number(s.paid).toFixed(2) + '</span></div><div class="tot-row"><span>Change</span><span>' + Number(s.change).toFixed(2) + '</span></div></div>');
-  doc.write('<div class="words">RUPEES ' + amountInWords(s.total) + '</div><div class="cashier">Served by: ' + esc(s.cashier || s.cashierName || STORE_AUTHOR) + '</div><div class="thanks">Thank You!<small>VISIT AGAIN</small></div><div class="footer">' + STORE_NAME + ' &nbsp; | &nbsp; ☎ ' + STORE_PHONE + '</div></div>');
+  const amountWords = amountInWords(s.total).replace(/\s+ONLY$/, ' RUPEES ONLY').toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase());
+  doc.write('<div class="words">' + amountWords + '</div><div class="cashier">Served by: ' + esc(s.cashier || s.cashierName || STORE_AUTHOR) + '</div><div class="thanks">Thank You ❤️ <span class="visit">(Visit Again)</span></div><div class="footer">' + STORE_NAME + ' &nbsp; | &nbsp; ☎ ' + STORE_PHONE + '</div></div>');
   doc.close();
   w.focus();
   setTimeout(() => w.print(), 650);
