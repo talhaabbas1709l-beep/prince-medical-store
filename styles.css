@@ -235,3 +235,7 @@ tbody tr:hover { background: rgba(18, 163, 151, 0.06); }
   .mobile-logout { margin-top:6px; color:#ffd5d2 !important; }
 }
 @media (min-width:681px) { .mobile-logout { display:none !important; } }
+
+/* Login recovery action */
+.forgot-password{display:block;margin:10px auto 0;border:0;background:transparent;color:#087f78;font-weight:700;text-decoration:underline;cursor:pointer;padding:7px 10px}
+.forgot-password:hover{opacity:.8}
