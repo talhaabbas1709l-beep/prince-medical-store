@@ -30,12 +30,12 @@ body { margin: 0; background: radial-gradient(circle at 85% 0%, rgba(18, 163, 15
 button, input { font: inherit; }
 button { cursor: pointer; border: 0; position: relative; overflow: hidden; }
 .hidden { display: none !important; }
+body.auth-pending #loginView, body.auth-pending #appView, body.auth-pending #pmsPinGate { visibility: hidden; }
 
-.cursor-spotlight { position: fixed; width: 340px; height: 340px; border-radius: 50%; background: radial-gradient(circle, rgba(18, 163, 151, 0.22) 0%, rgba(214, 168, 79, 0.12) 45%, transparent 72%); pointer-events: none; transform: translate(-50%, -50%); z-index: 9998; transition: opacity 0.3s ease; mix-blend-mode: screen; }
-body:not(.dark-mode) .cursor-spotlight { mix-blend-mode: multiply; background: radial-gradient(circle, rgba(18, 163, 151, 0.14) 0%, rgba(214, 168, 79, 0.08) 45%, transparent 72%); }
 
 .stat, .panel, .m-card, .pos-match { position: relative; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease; }
 .stat:hover, .m-card:hover, .pos-match:hover { transform: translateY(-2px); border-color: var(--teal2); box-shadow: 0 12px 28px rgba(18, 163, 151, 0.18), 0 0 0 1px rgba(214, 168, 79, 0.4); }
+@media (hover: none) { .stat:hover, .m-card:hover, .pos-match:hover, .primary:hover { transform: none; box-shadow: none; } }
 .stat[onclick] { cursor: pointer; }
 .stat.active-filter { border: 2px solid var(--gold) !important; box-shadow: 0 0 20px rgba(214, 168, 79, 0.35); }
 
@@ -145,7 +145,16 @@ tbody tr:hover { background: rgba(18, 163, 151, 0.06); }
 .toast { position: fixed; bottom: 84px; right: 20px; background: #102f43; color: white; border: 1px solid var(--gold); padding: 12px 18px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); opacity: 0; transform: translateY(10px); transition: .25s; pointer-events: none; z-index: 99; font-weight: 700; }
 .toast.show { opacity: 1; transform: translateY(0); }
 
-[dir=rtl] body { font-family: 'Noto Nastaliq Urdu', 'DM Sans', sans-serif; }
+/* Jameel Noori Nastaleeq: Arabic/Urdu glyphs only; Latin letters keep Manrope. */
+@font-face {
+  font-family: 'Jameel Noori Nastaleeq';
+  src: url('https://cdn.jsdelivr.net/gh/tariq-abdullah/urdu-web-font-CDN/JameelNooriNastaleeq.woff') format('woff');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+[dir=rtl] body { font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', 'Manrope', 'DM Sans', Arial, sans-serif; }
 [dir=rtl] .sidebar { order: 2; }
 [dir=rtl] .main { direction: rtl; }
 [dir=rtl] th { text-align: right; }
@@ -159,7 +168,6 @@ tbody tr:hover { background: rgba(18, 163, 151, 0.06); }
 }
 
 @media (max-width: 680px) {
-  .cursor-spotlight { width: 220px; height: 220px; }
   .app { display: block; padding-bottom: 0; }
 
 

@@ -5,15 +5,15 @@ IMPORTANT: This is a prepared starter package, not a live deployed service.
 The Firebase project and sign-in must be configured before cloud sync works.
 
 WHAT IS INCLUDED
-- index.html, styles.css, app.js: pharmacy web app
-- medicine-data.js: imported medicine catalogue supplied with your files
-- logo.png, manifest.json: your Prince Medical Store branding / install icon
-- sw.js: app-shell offline caching
-- firestore.rules: starter Firestore access rules
+- index.html, styles.css, app.js, app-v2.js: pharmacy web app and additional modules
+- medicine-data.js: medicine catalogue supplied with your files
+- logo-original.webp, logo.webp, icon-192.webp, icon-512.webp: store branding / app icons
+- manifest.json and sw.js: installable PWA settings and offline app-shell caching
+- firestore.rules: Firebase access rules
 
 CURRENT APP FEATURES (V2)
 All starter features plus purchase entry (updates stock), customer records, supplier
-records, daily/monthly sales and gross-profit reports, barcode camera scan where
+records, daily/weekly/monthly sales and gross-profit reports, barcode camera scan where
 supported, full-box or loose-unit POS billing, staff login creation, JSON backup,
 local automatic backup and daily cloud backup for the owner account.
 
@@ -111,3 +111,25 @@ IMPORTANT V2 NOTES
 - This package has passed static JavaScript syntax checks, but live Firebase
   authentication, Firestore rules, offline sync, camera permissions and actual
   device-to-device sync must be tested in your Firebase project before live use.
+
+
+DECEMBER 2026 UPDATE NOTES
+- Cursor spotlight that followed the pointer has been removed. Click ripple/glow is only triggered by an actual click/tap.
+- Low-stock and expiry filter table rendering corrected.
+- Customer records now support running udhaar balance, dated ledger entries, partial/full payment recording, history view, and archive after balance reaches zero. Archiving preserves the customer record and history.
+- Reports include daily, last-7-days weekly, current-month monthly, and all-loaded-sales views. Sales are no longer limited to the latest 100 records in the live report listener.
+- Owner can deactivate/reactivate staff profiles. Deactivation keeps the Firebase Auth identity and all historic sales/purchases intact, but blocks store-data access through the included Firestore rules and signs the staff out.
+- Barcode scan / exact barcode lookup adds a matched medicine directly to the POS bill. Unknown barcode can be carried into Add Medicine.
+- Same-tab refresh restores the authenticated app session without showing login or asking for the PIN again; closing the tab or logging out still requires normal sign-in/PIN next time.
+
+IMPORTANT: For staff deactivation to enforce access at the database level, publish the included firestore.rules in Firebase Console > Firestore Database > Rules, then click Publish. GitHub Pages does not publish Firestore rules. Existing user profiles without an active field remain active; newly created staff profiles are saved with active=true.
+
+
+URDU FONT
+- Urdu / Arabic-script text uses Jameel Noori Nastaleeq; English letters keep
+  the existing Manrope font.
+- The font is fetched from the jsDelivr public font repository on first load.
+  The service worker attempts to cache it for offline use; if the CDN is
+  unavailable on the first load, Urdu text falls back to the existing system
+  fonts until the font can be downloaded.
+- Font source: https://github.com/tariq-abdullah/urdu-web-font-CDN

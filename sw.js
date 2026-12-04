@@ -1,4 +1,5 @@
-const CACHE_NAME = 'prince-medical-store-v8';
+const CACHE_NAME = 'prince-medical-store-v10';
+const URDU_FONT_URL = 'https://cdn.jsdelivr.net/gh/tariq-abdullah/urdu-web-font-CDN/JameelNooriNastaleeq.woff';
 const APP_SHELL = [
   './',
   './index.html',
@@ -13,7 +14,12 @@ const APP_SHELL = [
   './icon-512.webp'
 ];
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(APP_SHELL);
+    // Best-effort font pre-cache: a CDN outage must never block app installation.
+    try { await cache.add(URDU_FONT_URL); } catch (error) { console.warn('Urdu font will load when online:', error); }
+  })());
   self.skipWaiting();
 });
 self.addEventListener('activate', event => {
@@ -22,8 +28,19 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (req.url === URDU_FONT_URL) {
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+      const cached = await cache.match(req);
+      if (cached) return cached;
+      const response = await fetch(req);
+      if (response && response.ok) await cache.put(req, response.clone());
+      return response;
+    }).catch(() => caches.match(req)));
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
   const isAppFile = /\.(html|js|css|json)$/.test(url.pathname);
   if (isAppFile) {
     event.respondWith(fetch(req).then(response => {

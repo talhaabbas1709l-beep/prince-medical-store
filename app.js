@@ -24,19 +24,8 @@ let medicines = [], sales = [], cart = [], lang = 'en', currentUser = null, stoc
 let unsubMed = null, unsubSales = null;
 const $ = id => document.getElementById(id);
 
-function initCursorLighting() {
-  if ($('cursorSpotlight')) return;
-  const spot = document.createElement('div');
-  spot.id = 'cursorSpotlight';
-  spot.className = 'cursor-spotlight';
-  document.body.appendChild(spot);
-  const move = (x, y) => { spot.style.left = x + 'px'; spot.style.top = y + 'px'; };
-  window.addEventListener('mousemove', e => move(e.clientX, e.clientY));
-  window.addEventListener('touchmove', e => { if (e.touches[0]) move(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-}
-
 document.addEventListener('click', e => {
-  const target = e.target.closest('button, .stat, .m-card, .pos-match, .panel');
+  const target = e.target.closest('button, .stat, .m-card, .pos-match');
   if (!target) return;
   target.classList.remove('click-animate');
   void target.offsetWidth;
@@ -45,8 +34,9 @@ document.addEventListener('click', e => {
   const circle = document.createElement('span');
   const diameter = Math.max(rect.width, rect.height);
   circle.style.width = circle.style.height = `${diameter}px`;
-  circle.style.left = `${e.clientX - rect.left - diameter / 2}px`;
-  circle.style.top = `${e.clientY - rect.top - diameter / 2}px`;
+  const point = e.changedTouches?.[0] || e;
+  circle.style.left = `${point.clientX - rect.left - diameter / 2}px`;
+  circle.style.top = `${point.clientY - rect.top - diameter / 2}px`;
   circle.classList.add('ripple-wave');
   const old = target.querySelector('.ripple-wave');
   if (old) old.remove();
@@ -155,9 +145,10 @@ function startRealtimeSync() {
     medicines = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     render();
   });
-  unsubSales = db.collection('sales').orderBy('createdAt', 'desc').limit(100).onSnapshot(snap => {
+  unsubSales = db.collection('sales').orderBy('createdAt', 'desc').onSnapshot(snap => {
     sales = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     if (!$('billingPage').classList.contains('hidden')) renderPOS();
+    window.renderPMSReports?.();
   });
 }
 
@@ -315,7 +306,7 @@ function printSale(s) {
 function money(n) { return 'Rs. ' + Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 }); }
 function dateLabel(d) { if (!d) return '—'; return new Date(d + 'T00:00:00').toLocaleDateString('en-GB'); }
 function expiryState(d) { if (!d) return 'none'; let today = new Date(); today.setHours(0, 0, 0, 0); let exp = new Date(d + 'T00:00:00'); let days = Math.ceil((exp - today) / 86400000); return days < 0 ? 'expired' : days <= 90 ? 'expiring' : 'ok'; }
-function stockState(m) { return Number(m.qty) <= Number(m.minQty) ? 'low' : 'good'; }
+function stockState(m) { return Number(m.qty || 0) <= Number(m.minQty ?? 10) ? 'low' : 'good'; }
 
 function setStockFilter(type) {
   stockFilter = type;
@@ -411,6 +402,7 @@ function render() {
     return es !== 'ok' || ss === 'low';
   });
   $('stockRows').innerHTML = stockList.slice(0, 150).map(m => {
+    const pack = Math.max(1, Number(m.packSize || 1));
     let es = expiryState(m.expiry), ss = stockState(m);
     let status = es === 'expired' ? t('expiredStatus') : es === 'expiring' ? t('expiring') : ss === 'low' ? t('low') : t('inStock');
     let cls = es === 'expired' ? 'expired' : es === 'expiring' || ss === 'low' ? 'low' : 'good';
@@ -432,6 +424,7 @@ function closeModal() { $('medicineModal').classList.add('hidden'); }
 window.pmsPinUnlocked = false;
 let pmsPinGateUser = null;
 const pmsPinKey = uid => `pms_offline_pin_v1_${uid}`;
+const pmsPinSessionKey = 'pms_pin_session_uid';
 const pmsB64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const pmsUnB64 = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
 async function pmsPinHash(pin, salt) {
@@ -458,6 +451,7 @@ function pmsPinSetup(user, status='') {
   };
 }
 function pmsPinUnlock(user) {
+  try { sessionStorage.setItem(pmsPinSessionKey, user.uid); } catch (_) {}
   window.pmsPinUnlocked=true; $('pmsPinGate').classList.add('hidden'); $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden');
   const savedPage=localStorage.getItem('pms_last_page')||'dashboard'; setPage($(savedPage+'Page')?savedPage:'dashboard');
   startRealtimeSync(); window.pmsInitV2ForUser?.(user);
@@ -471,7 +465,7 @@ function pmsPinPrompt(user, status='') {
     try { const rec=JSON.parse(localStorage.getItem(pmsPinKey(user.uid))||'null'); if(!rec) throw new Error('PIN record nahi mila.'); const hash=await pmsPinHash(pin,pmsUnB64(rec.salt)); const a=pmsUnB64(hash),b=pmsUnB64(rec.hash); let diff=a.length^b.length; for(let i=0;i<Math.min(a.length,b.length);i++)diff|=a[i]^b[i]; if(diff) throw new Error('PIN ghalat hai.'); pmsPinUnlock(user); }
     catch(e){ $('pmsPinStatus').textContent=e.message==='PIN ghalat hai.'?'PIN ghalat hai. Dobara koshish karein.':(e.message||'PIN verify nahi ho saka.'); }
   };
-  $('pmsPinSwitch').onclick=async()=>{await auth.signOut();};
+  $('pmsPinSwitch').onclick=async()=>{try{sessionStorage.removeItem(pmsPinSessionKey);}catch(_){} await auth.signOut();};
   $('pmsPinForgot').onclick=()=>{
     if(!navigator.onLine){$('pmsPinStatus').textContent='PIN reset karne ke liye internet zaroori hai.';return;}
     pmsPinUI('Reset offline PIN','Apne Firebase account ka password enter karke naya PIN banayein.',
@@ -493,8 +487,9 @@ function pmsRequirePin(user) {
 window.addEventListener('online',()=>{if(pmsPinGateUser&&!window.pmsPinUnlocked)pmsRequirePin(pmsPinGateUser);});
 
 auth.onAuthStateChanged(user => {
-  if (user) { currentUser = user; pmsRequirePin(user); }
-  else { window.pmsPinUnlocked=false; pmsPinGateUser=null; currentUser = null; appPageHistory = []; currentAppPage = 'dashboard'; try { localStorage.removeItem('pms_last_page'); } catch (_) {} stopRealtimeSync(); $('pmsPinGate').classList.add('hidden'); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); }
+  document.body.classList.remove('auth-pending');
+  if (user) { currentUser = user; let sameTabUnlocked=false; try { sameTabUnlocked=sessionStorage.getItem(pmsPinSessionKey)===user.uid; } catch (_) {} if(sameTabUnlocked) pmsPinUnlock(user); else pmsRequirePin(user); }
+  else { try { sessionStorage.removeItem(pmsPinSessionKey); } catch (_) {} window.pmsPinUnlocked=false; pmsPinGateUser=null; currentUser = null; appPageHistory = []; currentAppPage = 'dashboard'; try { localStorage.removeItem('pms_last_page'); } catch (_) {} stopRealtimeSync(); $('pmsPinGate').classList.add('hidden'); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); }
 });
 
 $('loginForm').addEventListener('submit', async e => {
@@ -607,7 +602,7 @@ document.querySelector('.sidebar nav')?.addEventListener('click', e => {
   if (e.target.closest('.nav')) closeMobileMenu();
 });
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => setPage(b.dataset.page));
-const performLogout = async () => { try { localStorage.removeItem('pms_last_page'); } catch (_) {} await auth.signOut(); };
+const performLogout = async () => { try { localStorage.removeItem('pms_last_page'); sessionStorage.removeItem('pms_pin_session_uid'); } catch (_) {} await auth.signOut(); };
 $('logoutBtn').onclick = performLogout; $('topLogoutBtn')?.addEventListener('click', performLogout); $('darkBtn').onclick = toggleDarkMode; $('exportBtn').onclick = exportToExcel;
 $('userPill')?.addEventListener('click', () => { const menu=$('userMenu'); if(menu){menu.classList.toggle('hidden'); $('userPill').setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));} });
 document.addEventListener('click', e => { if(!e.target.closest('.user-menu-wrap')) { $('userMenu')?.classList.add('hidden'); $('userPill')?.setAttribute('aria-expanded','false'); } });
@@ -637,7 +632,7 @@ $('medicineForm').onsubmit = async e => {
 
 $('medicineRows').addEventListener('click', handleMedicineAction); $('searchMedicine').addEventListener('input', render);
 if (localStorage.getItem('pms_dark') === '1') { document.body.classList.add('dark-mode'); $('darkBtn').textContent = '☀️ Light'; }
-initCursorLighting(); applyLanguage();
+applyLanguage();
 
 $('posSearch').addEventListener('input', searchPOS);
 $('posSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); let q = $('posSearch').value.trim().toLowerCase(); let m = medicines.find(x => String(x.barcode || '').toLowerCase() === q) || medicines.find(x => x.name.toLowerCase() === q); if (m) addToCart(m); else searchPOS(); } });
